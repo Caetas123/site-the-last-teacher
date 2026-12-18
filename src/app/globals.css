@@ -381,8 +381,15 @@ p {
 .support-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-areas: "report guide";
   gap: clamp(1rem, 3vw, 1.5rem);
   align-items: start;
+}
+.support-report {
+  grid-area: report;
+}
+.support-guide {
+  grid-area: guide;
 }
 .report-form {
   border-top-color: var(--cyan);
@@ -638,6 +645,9 @@ main:has(> .team-access > .team-entry) {
   }
   .support-layout {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "guide"
+      "report";
   }
 }
 @media (max-width: 560px) {
@@ -662,11 +672,20 @@ main:has(> .team-access > .team-entry) {
     width: auto;
   }
   .footer-content {
-    align-items: flex-start;
     flex-direction: column;
+    gap: 0.5rem;
+    text-align: center;
   }
   .footer-content nav {
-    gap: 0.7rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    width: min(100%, 22rem);
+    gap: 0 0.5rem;
+  }
+  .footer-content nav a {
+    align-content: center;
+    padding: 0.65rem 0.15rem;
   }
   .link-cards,
   .two-col {
