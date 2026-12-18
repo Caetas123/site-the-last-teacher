@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { limits, Mime, reportSchema } from "@/lib/contracts";
 import { tr, type Locale } from "@/lib/i18n";
 import { ClientError, jsonRequest } from "./client";
@@ -22,6 +22,14 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
   const [receipt, setReceipt] = useState<string>();
   const [warning, setWarning] = useState(false);
   const t = (pt: string, en: string) => tr(locale, pt, en);
+  const attachmentsId = useId();
+  const fileCount = fileList.length;
+  const selectedFiles =
+    fileCount === 0
+      ? t("Nenhum arquivo selecionado", "No files selected")
+      : fileCount === 1
+        ? t("1 arquivo selecionado", "1 file selected")
+        : t(`${fileCount} arquivos selecionados`, `${fileCount} files selected`);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || receipt || !available) return;
@@ -130,10 +138,39 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
       className="panel form-grid report-form"
       onSubmit={submit}
       onInvalid={(event) => {
-        if (event.target instanceof HTMLElement) {
-          const details = event.target.closest("details");
-          if (details) details.open = true;
+        const field = event.target;
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+        field.closest("details")?.setAttribute("open", "");
+        if (field.validity.customError) return;
+        const validity = field.validity;
+        let message = t("Confira o valor deste campo.", "Check the value of this field.");
+        if (validity.valueMissing) {
+          message =
+            field.name === "consent"
+              ? t(
+                  "Marque a caixa para autorizar o envio.",
+                  "Check the box to authorize submission.",
+                )
+              : t("Preencha este campo.", "Fill in this field.");
+        } else if (validity.tooShort) {
+          message = t(
+            `Digite pelo menos ${field.minLength} caracteres.`,
+            `Enter at least ${field.minLength} characters.`,
+          );
+        } else if (validity.typeMismatch && field.type === "email") {
+          message = t("Informe um e-mail válido.", "Enter a valid email address.");
+        } else if (validity.patternMismatch && field.name === "version") {
+          message = t(
+            "Informe uma versão no formato 1.0.0.",
+            "Enter a version in the format 1.0.0.",
+          );
         }
+        field.setCustomValidity(message);
+      }}
+      onInput={(event) => {
+        const field = event.target;
+        if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)
+          field.setCustomValidity("");
       }}
     >
       {!available && (
@@ -205,23 +242,32 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
           </div>
         </details>
       )}
-      <label className="report-attachments">
-        {t("Anexos (opcional)", "Attachments (optional)")}
-        <input
-          name="attachments"
-          type="file"
-          accept={Object.keys(Mime).join(",")}
-          multiple
-          onChange={(event) => setFiles(Array.from(event.currentTarget.files ?? []))}
-        />
-        <small>
+      <div className="report-attachments">
+        <span id={attachmentsId}>{t("Anexos (opcional)", "Attachments (optional)")}</span>
+        <label className="attachment-picker">
+          <input
+            className="sr"
+            name="attachments"
+            type="file"
+            aria-labelledby={attachmentsId}
+            aria-describedby={attachmentsId + "-hint"}
+            accept={Object.keys(Mime).join(",")}
+            multiple
+            onChange={(event) => setFiles(Array.from(event.currentTarget.files ?? []))}
+          />
+          <span className="attachment-trigger">{t("Selecionar arquivos", "Choose files")}</span>
+          <span role="status" title={fileList.map((file) => file.name).join("\n")}>
+            {selectedFiles}
+          </span>
+        </label>
+        <small id={attachmentsId + "-hint"}>
           {t(
             "Até 2 imagens e 1 vídeo. PNG, JPEG, WebP, MP4 ou WebM. Máximo de 6 MB por imagem e ",
             "Up to 2 images and 1 video. PNG, JPEG, WebP, MP4 or WebM. Up to 6 MB per image and ",
           )}
           {limits.total / 1_000_000} MB {t("no total.", "total.")}
         </small>
-      </label>
+      </div>
       <div className="two-col">
         <label>
           {t("Contato de preferência (opcional)", "Preferred contact (optional)")}
@@ -260,7 +306,11 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
             "Autorizo o uso dos dados enviados para analisar este relato. Li a ",
             "I authorize the team to use the information I send to review this report. I read the ",
           )}
-          <Link href={`/${locale}/privacy`}>{t("política de privacidade", "privacy policy")}</Link>.
+          <Link href={`/${locale}/privacy`} target="_blank" rel="noopener noreferrer">
+            {t("política de privacidade", "privacy policy")}
+            <span className="sr">{t(" (abre em nova aba)", " (opens in a new tab)")}</span>
+          </Link>
+          .
         </span>
       </label>
       {error && (
