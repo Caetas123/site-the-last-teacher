@@ -3,9 +3,14 @@ import { notFound } from "next/navigation";
 import { isLocale, project, tr } from "@/lib/i18n";
 
 const fighters = [
-  { name: "Diego", image: "diego", pt: "Filosofia", en: "Philosophy" },
-  { name: "Jamanta", image: "jamanta", pt: "Educação Física", en: "Physical Education" },
-  { name: "Renata", image: "renata", pt: "", en: "" },
+  { name: "Diego", image: "diego", pt: "História", en: "History" },
+  {
+    name: "Jamanta",
+    image: "jamanta",
+    pt: "TI, programação e design",
+    en: "IT, programming and design",
+  },
+  { name: "Renata", image: "renata", pt: "Artes", en: "Art" },
   { name: "Carriero", image: "carriero", pt: "Química", en: "Chemistry" },
 ];
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
@@ -69,7 +74,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 loading="lazy"
               />
               <h3>{fighter.name}</h3>
-              {fighter.pt && <p>{t(fighter.pt, fighter.en)}</p>}
+              <p>{t(fighter.pt, fighter.en)}</p>
             </article>
           ))}
         </div>

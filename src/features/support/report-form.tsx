@@ -126,7 +126,16 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
       </div>
     );
   return (
-    <form className="panel form-grid" onSubmit={submit}>
+    <form
+      className="panel form-grid report-form"
+      onSubmit={submit}
+      onInvalid={(event) => {
+        if (event.target instanceof HTMLElement) {
+          const details = event.target.closest("details");
+          if (details) details.open = true;
+        }
+      }}
+    >
       {!available && (
         <p className="notice error" role="status">
           {t(
@@ -163,35 +172,40 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
         <textarea name="description" required minLength={10} maxLength={4000} rows={5} />
       </label>
       {kind === "bug" && (
-        <>
-          <label>
-            {t("Passos para repetir (opcional)", "Steps to reproduce (optional)")}
-            <textarea
-              name="steps"
-              maxLength={1600}
-              rows={3}
-              placeholder={t(
-                "Exemplo: abra o jogo, escolha Diego e comece uma luta.",
-                "Example: open the game, choose Diego and start a match.",
-              )}
-            />
-          </label>
-          <label>
-            {t("O que você esperava? (opcional)", "What did you expect? (optional)")}
-            <input name="expected" maxLength={650} />
-          </label>
-          <label>
-            {t("Versão do produto (opcional)", "Product version (optional)")}
-            <input
-              name="version"
-              placeholder="1.0.0"
-              maxLength={27}
-              pattern="[0-9]{1,6}(\.[0-9]{1,6}){1,3}"
-            />
-          </label>
-        </>
+        <details className="report-extra">
+          <summary>{t("Detalhes do problema (opcional)", "Issue details (optional)")}</summary>
+          <div className="form-grid">
+            <label>
+              {t("Passos para repetir", "Steps to reproduce")}
+              <textarea
+                name="steps"
+                maxLength={1600}
+                rows={3}
+                placeholder={t(
+                  "Exemplo: abra o jogo, escolha Diego e comece uma luta.",
+                  "Example: open the game, choose Diego and start a match.",
+                )}
+              />
+            </label>
+            <div className="two-col">
+              <label>
+                {t("O que você esperava?", "What did you expect?")}
+                <input name="expected" maxLength={650} />
+              </label>
+              <label>
+                {t("Versão do produto", "Product version")}
+                <input
+                  name="version"
+                  placeholder="1.0.0"
+                  maxLength={27}
+                  pattern="[0-9]{1,6}(\.[0-9]{1,6}){1,3}"
+                />
+              </label>
+            </div>
+          </div>
+        </details>
       )}
-      <label>
+      <label className="report-attachments">
         {t("Anexos (opcional)", "Attachments (optional)")}
         <input
           name="attachments"

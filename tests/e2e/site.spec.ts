@@ -34,9 +34,13 @@ test("regional redirects, preference, official download and mobile presentation"
     /\/releases\/latest\/download\/TheLastTeacher-Setup-win-x64\.exe$/,
   );
   await expect(page.getByRole("heading", { name: "Escolha seu lutador" })).toBeVisible();
+  for (const subject of ["História", "Artes", "TI, programação e design", "Química"])
+    await expect(page.locator(".fighter-grid").getByText(subject, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole("link", { name: "Read in English" }).click();
   await expect(page.getByRole("link", { name: "Download launcher" })).toBeVisible();
+  for (const subject of ["History", "Art", "IT, programming and design", "Chemistry"])
+    await expect(page.locator(".fighter-grid").getByText(subject, { exact: true })).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.locator("video source")).toHaveAttribute("src", "/media/trailer.mp4");
@@ -76,6 +80,39 @@ test("centers team sign-in between the header and footer on desktop and mobile",
     expect(Math.abs(group!.y + group!.height / 2 - (main!.y + main!.height / 2))).toBeLessThan(2);
     expect(footer!.y + footer!.height).toBeCloseTo(viewport.height, 0);
   }
+});
+
+test("shows return links, centers the privacy text and opens GitHub in a new tab", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pt-br/privacy");
+  const copy = await page.locator(".privacy-copy").boundingBox();
+  expect(Math.abs(copy!.x + copy!.width / 2 - 195)).toBeLessThan(2);
+  await page.getByRole("link", { name: "Voltar ao suporte" }).click();
+  await expect(page.getByRole("heading", { name: "Suporte", exact: true })).toBeVisible();
+  const form = await page.locator(".report-form").boundingBox();
+  const guide = await page.locator(".support-guide").boundingBox();
+  expect(form!.y + form!.height).toBeLessThan(guide!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.goto("/pt-br/changelog?product=launcher");
+  await page.getByRole("link", { name: "Voltar ao início" }).click();
+  await expect(page).toHaveURL(/\/pt-br$/);
+  await context.route("https://github.com/Caetas123/*-the-last-teacher", (route) =>
+    route.fulfill({ body: "GitHub destination" }),
+  );
+  for (const [name, path] of [
+    ["Jogo no GitHub", "game-the-last-teacher"],
+    ["Launcher no GitHub", "launcher-the-last-teacher"],
+  ]) {
+    const link = page.getByRole("link", { name });
+    await expect(link).toHaveAttribute("target", "_blank");
+    const [repository] = await Promise.all([context.waitForEvent("page"), link.click()]);
+    await expect(repository).toHaveURL("https://github.com/Caetas123/" + path);
+    await repository.close();
+  }
+  await expect(page).toHaveURL(/\/pt-br$/);
 });
 
 test("accepts an English suggestion without contact details or attachments", async ({ page }) => {
@@ -345,7 +382,10 @@ test("submits a bilingual report with contact and attachments, and triages in th
   await page
     .getByLabel("O que aconteceu?")
     .fill("A luta trava ao selecionar a arena na segunda partida.");
+  await expect(page.getByLabel("Versão do produto")).toBeHidden();
+  await page.getByText("Detalhes do problema (opcional)", { exact: true }).click();
   await page.getByLabel("Versão do produto").fill("1.0.3");
+  await page.getByLabel("Passos para repetir").fill("Escolha a arena na segunda partida.");
   await page.getByLabel("Contato de preferência").selectOption("discord");
   await page.getByLabel("Nome de usuário").fill("player.qa");
   const video = Buffer.alloc(5_000_000);
@@ -369,6 +409,7 @@ test("submits a bilingual report with contact and attachments, and triages in th
   await page.getByRole("button", { name: /Tela congelada na arena/ }).click();
   const detail = page.getByRole("region", { name: "Report details" });
   await expect(detail).toContainText("player.qa");
+  await expect(detail).toContainText("Escolha a arena na segunda partida.");
   await expect(detail.getByRole("link", { name: /Download attachment/ })).toHaveCount(2);
   const href = await detail
     .getByRole("link", { name: /Download attachment/ })
