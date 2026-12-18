@@ -188,9 +188,9 @@ p {
   height: 83%;
   margin-left: -3rem;
   background:
-    linear-gradient(90deg, #101a2a 3%, transparent 36%),
-    linear-gradient(0deg, #131a2e66, transparent 65%),
-    url("/media/trailer-poster.png") center center/cover;
+    linear-gradient(90deg, #101a2a70, transparent 24%),
+    linear-gradient(0deg, #131a2e66, transparent 45%),
+    url("/media/hero-fighters.webp") center 58% / cover;
   border: 2px solid #3c5476;
   box-shadow: 8px 8px #070b14;
   image-rendering: pixelated;

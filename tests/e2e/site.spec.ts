@@ -35,12 +35,36 @@ test("regional redirects, preference, official download and mobile presentation"
   );
   await expect(page.getByRole("heading", { name: "Escolha seu lutador" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.getByRole("link", { name: "Ler em português" }).count();
   await page.getByRole("link", { name: "Read in English" }).click();
   await expect(page.getByRole("link", { name: "Download launcher" })).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.locator("video source")).toHaveAttribute("src", "/media/trailer.mp4");
+  const duration = await page.locator("video").evaluate(async (video: HTMLVideoElement) => {
+    video.preload = "metadata";
+    video.load();
+    if (video.readyState === 0) {
+      await new Promise<void>((resolve, reject) => {
+        video.addEventListener("loadedmetadata", () => resolve(), { once: true });
+        video.addEventListener("error", () => reject(video.error), { once: true });
+      });
+    }
+    return video.duration;
+  });
+  expect(duration).toBeGreaterThan(10);
+});
+
+test("accepts an English suggestion without contact details or attachments", async ({ page }) => {
+  await page.goto("/en/support");
+  await page.getByLabel("Report type").selectOption("suggestion");
+  await page.getByLabel("Product").selectOption("site");
+  await page.getByLabel("Report title").fill("Keyboard shortcuts on the website");
+  await page
+    .getByLabel("What do you suggest?")
+    .fill("Add keyboard shortcuts to the patch history.");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByRole("heading", { name: "Report sent" })).toBeVisible();
 });
 
 test("three localized patch histories and immediate site note publication", async ({ page }) => {
