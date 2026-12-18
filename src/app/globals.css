@@ -304,6 +304,39 @@ p {
 .inner > p {
   max-width: 720px;
 }
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 36px;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.back-link:hover {
+  text-decoration: underline;
+}
+.back-link span {
+  font-size: 1.25rem;
+}
+.privacy-page {
+  max-width: 760px;
+}
+.privacy-page h1 {
+  text-align: center;
+  margin: 0.6rem 0 1.5rem;
+}
+.privacy-copy {
+  padding: clamp(1rem, 4vw, 2rem);
+}
+.privacy-copy h2 {
+  color: var(--cyan);
+}
+.privacy-copy > :first-child {
+  margin-top: 0;
+}
+.privacy-copy > :last-child {
+  margin-bottom: 0;
+}
 .tabs {
   display: flex;
   gap: 0.5rem;
@@ -335,11 +368,85 @@ p {
   color: var(--soft);
   font-size: 0.9rem;
 }
-.form-layout {
+.support-intro {
+  margin: 0.55rem 0 1.5rem;
+}
+.support-intro h1 {
+  margin: 0 0 0.35rem;
+}
+.support-intro p {
+  margin: 0;
+  color: var(--soft);
+}
+.support-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 1rem;
+  gap: clamp(1rem, 3vw, 1.5rem);
   align-items: start;
+}
+.report-form {
+  border-top-color: var(--cyan);
+  padding: clamp(1rem, 4vw, 1.75rem);
+  min-width: 0;
+}
+.report-form select {
+  appearance: none;
+  padding-right: 2rem;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--cyan) 50%) right 15px center / 6px 6px no-repeat,
+    linear-gradient(135deg, var(--cyan) 50%, transparent 50%) right 9px center / 6px 6px no-repeat,
+    #0b1422;
+}
+.report-extra {
+  border: 1px solid var(--line);
+  background: var(--inset);
+}
+.report-extra summary {
+  padding: 0.7rem 0.9rem;
+  cursor: pointer;
+  color: var(--cyan);
+  font-weight: 600;
+}
+.report-extra > .form-grid {
+  padding: 0 0.9rem 0.9rem;
+}
+.report-attachments input {
+  border-style: dashed;
+}
+.report-attachments input::file-selector-button {
+  margin-inline-end: 0.6rem;
+  padding: 0.4rem 0.55rem;
+  color: var(--cyan);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.support-guide-art {
+  aspect-ratio: 2 / 1;
+  background: var(--inset) url("/media/hero-fighters.webp") center 78% / cover no-repeat;
+  border: 1px solid var(--line);
+}
+.support-guide h2 {
+  margin: 1rem 0 0.7rem;
+  color: var(--cyan);
+  font-size: 0.85rem;
+}
+.support-guide ul {
+  padding-left: 1.2rem;
+  color: var(--soft);
+}
+.support-guide li + li {
+  margin-top: 0.45rem;
+}
+.support-guide li::marker {
+  color: var(--cyan);
+}
+.support-privacy-note {
+  margin: 1rem 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+  color: var(--soft);
+  font-size: 0.9rem;
 }
 .form-grid {
   display: grid;
@@ -403,10 +510,6 @@ small {
 .receipt {
   color: var(--cyan);
   overflow-wrap: anywhere;
-}
-.aside ul {
-  padding-left: 1.2rem;
-  color: var(--soft);
 }
 .admin-layout {
   display: grid;
@@ -483,11 +586,8 @@ main:has(> .team-access > .team-entry) {
   .fighter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .form-layout {
+  .support-layout {
     grid-template-columns: 1fr;
-  }
-  .aside {
-    order: -1;
   }
 }
 @media (max-width: 560px) {
