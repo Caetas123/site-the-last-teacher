@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { isLocale, project, tr } from "@/lib/i18n";
 
 const fighters = [
-  { name: "Diego", image: "diego", pt: "História", en: "History" },
+  { name: "Diego", image: "diego", pt: "História e Filosofia", en: "History and Philosophy" },
   {
     name: "Jamanta",
     image: "jamanta",

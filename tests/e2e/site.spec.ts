@@ -34,12 +34,17 @@ test("regional redirects, preference, official download and mobile presentation"
     /\/releases\/latest\/download\/TheLastTeacher-Setup-win-x64\.exe$/,
   );
   await expect(page.getByRole("heading", { name: "Escolha seu lutador" })).toBeVisible();
-  for (const subject of ["História", "Artes", "TI, programação e design", "Química"])
+  for (const subject of ["História e Filosofia", "Artes", "TI, programação e design", "Química"])
     await expect(page.locator(".fighter-grid").getByText(subject, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole("link", { name: "Read in English" }).click();
   await expect(page.getByRole("link", { name: "Download launcher" })).toBeVisible();
-  for (const subject of ["History", "Art", "IT, programming and design", "Chemistry"])
+  for (const subject of [
+    "History and Philosophy",
+    "Art",
+    "IT, programming and design",
+    "Chemistry",
+  ])
     await expect(page.locator(".fighter-grid").getByText(subject, { exact: true })).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/\/en$/);
