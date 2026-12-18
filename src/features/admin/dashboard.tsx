@@ -147,10 +147,14 @@ export function Dashboard({ locale, available }: { locale: Locale; available: bo
     </>
   );
   if (loadingAccess)
-    return <p role="status">{t("Carregando área da equipe…", "Loading team access…")}</p>;
+    return (
+      <p className="team-entry" role="status">
+        {t("Carregando área da equipe…", "Loading team access…")}
+      </p>
+    );
   if (!access)
     return (
-      <form className="panel login form-grid" onSubmit={signIn} noValidate>
+      <form className="panel form-grid team-entry" onSubmit={signIn} noValidate>
         {!available && (
           <p className="notice error">
             {t("O painel está indisponível no momento.", "Team access is currently unavailable.")}
@@ -171,11 +175,9 @@ export function Dashboard({ locale, available }: { locale: Locale; available: bo
           />
         </label>
         {feedback}
-        <div>
-          <button className="button primary" disabled={busy || !available}>
-            {t("Entrar", "Sign in")}
-          </button>
-        </div>
+        <button className="button primary" disabled={busy || !available}>
+          {t("Entrar", "Sign in")}
+        </button>
       </form>
     );
   const stateLabel = (value: string) => states[value as keyof typeof states] ?? value;
