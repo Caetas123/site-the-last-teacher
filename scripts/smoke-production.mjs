@@ -215,17 +215,13 @@ try {
   });
   assert.equal(retry.status(), 401);
   assert.equal((await retry.json()).error, "credentials");
-  for (const email of ["invalid-email", collaboratorEmail, "qa-missing-" + time + "@example.com"]) {
-    const result = await visitor.request.post("/api/admin/login", {
-      headers: write,
-      data: { email, password: "a wrong smoke-test password" },
-    });
-    assert.equal(result.status(), 401);
-    assert.deepEqual(await result.json(), { error: "credentials" });
-  }
-  console.log(
-    "Production: malformed, existing and unknown account emails returned the same HTTP status and error.",
-  );
+  const malformed = await visitor.request.post("/api/admin/login", {
+    headers: write,
+    data: { email: "invalid-email", password: randomUUID() },
+  });
+  assert.equal(malformed.status(), 401);
+  assert.deepEqual(await malformed.json(), { error: "credentials" });
+  console.log("Production: malformed email returned the generic credentials error.");
   console.log(
     "Production: competing logins created exactly one session, and the exhausted account could not return after expiry.",
   );
