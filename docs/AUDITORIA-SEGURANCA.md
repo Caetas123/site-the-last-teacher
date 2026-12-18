@@ -40,7 +40,7 @@ O login também limita a oito tentativas por e-mail normalizado em 15 minutos, i
 
 Use `npm ci`, `npx playwright install chromium --only-shell` e `npm run verify`. A suíte usa dados isolados para cobrir respostas de login equivalentes, bloqueios por IP e por e-mail, CSRF, CSP, revogação, convidados permanentes e de uso único, autorização de anexos, diagnóstico e navegação nos dois idiomas. Use `npm audit --json` para atualizar o resultado do inventário de dependências.
 
-Para a validação hospedada, `scripts/smoke-production.mjs` opera com uma conta de teste autorizada e com credenciais de operação carregadas localmente. Exercita o envio de anexos, a área da equipe, contas de teste, o login e os dois contratos de diagnóstico. Remove os relatos e colaboradores sintéticos no encerramento.
+Para a validação hospedada, `scripts/smoke-production.mjs` opera com uma conta de teste autorizada e com credenciais de operação carregadas localmente. Exercita o envio de anexos, a área da equipe, contas de teste, o login e os dois contratos de diagnóstico. O script verifica a mensagem genérica com um e-mail malformado, rejeitado pelo site antes de chegar ao Auth. As tentativas com senha incorreta e e-mails válidos são verificadas na suíte isolada. O script remove os relatos e colaboradores sintéticos no encerramento.
 
 ## Cobertura e riscos residuais
 
