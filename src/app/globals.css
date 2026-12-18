@@ -467,16 +467,40 @@ p {
 .report-extra > .form-grid {
   padding: 0 0.9rem 0.9rem;
 }
-.report-attachments input {
-  border-style: dashed;
+.report-attachments {
+  display: grid;
+  gap: 0.4rem;
+  color: #e0eafa;
+  font-weight: 600;
 }
-.report-attachments input::file-selector-button {
-  margin-inline-end: 0.6rem;
-  padding: 0.4rem 0.55rem;
+.attachment-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-height: 48px;
+  padding: 0.4rem;
+  border: 1px dashed #557294;
+  background: #0b1422;
+  cursor: pointer;
+}
+.attachment-trigger {
+  padding: 0.45rem 0.6rem;
   color: var(--cyan);
   background: var(--panel);
   border: 1px solid var(--line);
-  cursor: pointer;
+}
+.attachment-picker:hover .attachment-trigger {
+  border-color: var(--cyan);
+}
+.attachment-picker:has(input:focus-visible) {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.attachment-picker > [role="status"] {
+  color: var(--soft);
+  font-size: 0.9rem;
+  font-weight: 400;
 }
 .support-guide-art {
   aspect-ratio: 2 / 1;
