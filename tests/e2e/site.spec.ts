@@ -67,7 +67,7 @@ test("accepts an English suggestion without contact details or attachments", asy
   await expect(page.getByRole("heading", { name: "Report sent" })).toBeVisible();
 });
 
-test("invites a collaborator, restricts actions, then suspends access immediately", async ({
+test("a permanent collaborator can return and loses access on suspension", async ({
   page,
   browser,
 }) => {
@@ -75,6 +75,7 @@ test("invites a collaborator, restricts actions, then suspends access immediatel
   await page.getByText("Collaborators", { exact: true }).click();
   const email = "qa-collaborator@example.test";
   await page.getByLabel("Collaborator email").fill(email);
+  await page.getByLabel("Account type").selectOption("permanent");
   await page.getByRole("button", { name: "Create invitation" }).click();
   const field = page.getByLabel("Invitation link");
   await expect(field).not.toHaveValue("");
@@ -113,12 +114,88 @@ test("invites a collaborator, restricts actions, then suspends access immediatel
       })
     ).status(),
   ).toBe(403);
+  expect(
+    (await collaborator.request.post("/api/admin/logout", { headers: { origin } })).status(),
+  ).toBe(200);
+  expect(
+    (
+      await collaborator.request.post("/api/admin/login", {
+        headers: { origin },
+        data: { email, password },
+      })
+    ).status(),
+  ).toBe(200);
   const member = page.getByRole("form", { name: email });
   await member.getByLabel("Active access").uncheck();
   await member.getByRole("button", { name: "Save permissions" }).click();
   await expect(member.getByText("Suspended", { exact: true })).toBeVisible();
   expect((await collaborator.request.get("/api/admin/reports")).status()).toBe(403);
   await collaborator.close();
+});
+
+test("a single-use account claims one session during concurrent sign-ins and logout revokes it", async ({
+  page,
+  browser,
+  request,
+}) => {
+  await signIn(page);
+  await page.getByText("Collaborators", { exact: true }).click();
+  const email = "qa-single@example.test";
+  const password = "An isolated single-use credential";
+  await page.getByLabel("Collaborator email").fill(email);
+  await page.getByLabel("Account type").selectOption("single_session");
+  await page.getByRole("button", { name: "Create invitation" }).click();
+  const link = await page.getByLabel("Invitation link").inputValue();
+  const headers = { origin };
+  const first = await browser.newContext({ baseURL: origin });
+  const second = await browser.newContext({ baseURL: origin });
+  try {
+    const activation = await first.request.post("/api/admin/activate", {
+      headers,
+      data: { invite: new URL(link).hash.slice(1), password },
+    });
+    expect(activation.status()).toBe(200);
+    const contenders = [first, second];
+    const signIns = await Promise.all(
+      contenders.map((context) =>
+        context.request.post("/api/admin/login", {
+          headers,
+          data: { email, password },
+        }),
+      ),
+    );
+    expect(signIns.map((login) => login.status()).sort()).toEqual([200, 401]);
+    const winner = contenders[signIns.findIndex((login) => login.ok())];
+    const loser = contenders.find((context) => context !== winner)!;
+    expect((await loser.request.get("/api/admin/me")).status()).toBe(401);
+    expect(await (await winner.request.get("/api/admin/me")).json()).toMatchObject({
+      accessMode: "single_session",
+    });
+    expect((await winner.request.get("/api/admin/reports")).status()).toBe(200);
+    const savedCookie = (await winner.cookies()).find((cookie) => cookie.name === "tlt_support")!;
+    expect(savedCookie.httpOnly).toBe(true);
+    expect(savedCookie.expires - Date.now() / 1000).toBeLessThanOrEqual(3600);
+    expect((await winner.request.post("/api/admin/logout", { headers })).status()).toBe(200);
+    expect(
+      (
+        await request.get("/api/admin/reports", {
+          headers: { cookie: savedCookie.name + "=" + savedCookie.value },
+        })
+      ).status(),
+    ).toBe(401);
+    const retry = await winner.request.post("/api/admin/login", {
+      headers,
+      data: { email, password },
+    });
+    expect(retry.status()).toBe(401);
+    expect(await retry.json()).toEqual({ error: "single_session_used" });
+    await page.reload();
+    await page.getByText("Collaborators", { exact: true }).click();
+    await expect(page.getByRole("form", { name: email }).getByText("Access used")).toBeVisible();
+  } finally {
+    await first.close();
+    await second.close();
+  }
 });
 
 test("three localized patch histories and immediate site note publication", async ({ page }) => {
