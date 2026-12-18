@@ -30,8 +30,12 @@ export function SiteFooter({ locale }: { locale: Locale }) {
       <div className="wrap footer-content">
         <span>The Last Teacher</span>
         <nav aria-label={tr(locale, "Links do projeto", "Project links")}>
-          <a href={project.game}>{tr(locale, "Jogo no GitHub", "Game on GitHub")}</a>
-          <a href={project.launcher}>Launcher {tr(locale, "no GitHub", "on GitHub")}</a>
+          <a href={project.game} target="_blank" rel="noopener noreferrer">
+            {tr(locale, "Jogo no GitHub", "Game on GitHub")} <span aria-hidden="true">↗</span>
+          </a>
+          <a href={project.launcher} target="_blank" rel="noopener noreferrer">
+            Launcher {tr(locale, "no GitHub", "on GitHub")} <span aria-hidden="true">↗</span>
+          </a>
           <Link href={`/${locale}/privacy`}>{tr(locale, "Privacidade", "Privacy")}</Link>
           <Link href={`/${locale}/admin`}>{tr(locale, "Área da equipe", "Team access")}</Link>
         </nav>

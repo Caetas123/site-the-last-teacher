@@ -18,6 +18,9 @@ export default async function PatchNotes({ params, searchParams }: Props) {
   ];
   return (
     <div className="wrap inner">
+      <Link className="back-link" href={`/${locale}`}>
+        <span aria-hidden="true">←</span> {t("Voltar ao início", "Back to home")}
+      </Link>
       <h1>{t("Notas de atualização", "Patch notes")}</h1>
       <nav className="tabs" aria-label={t("Produto", "Product")}>
         {tabs.map(([key, label]) => (
@@ -62,7 +65,11 @@ export default async function PatchNotes({ params, searchParams }: Props) {
                     )}
                   </p>
                 )}
-                {note.url && <a href={note.url}>{t("Ver no GitHub", "View on GitHub")}</a>}
+                {note.url && (
+                  <a href={note.url} target="_blank" rel="noopener noreferrer">
+                    {t("Ver no GitHub", "View on GitHub")} <span aria-hidden="true">↗</span>
+                  </a>
+                )}
               </article>
             );
           })}
