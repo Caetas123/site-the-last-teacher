@@ -397,6 +397,56 @@ p {
     linear-gradient(135deg, var(--cyan) 50%, transparent 50%) right 9px center / 6px 6px no-repeat,
     #0b1422;
 }
+.report-form select:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.report-form option {
+  color: var(--light);
+  background: var(--inset);
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .report-form select {
+    appearance: base-select;
+    background: #0b1422;
+    padding-right: 0.65rem;
+  }
+  .report-form select::picker(select) {
+    appearance: base-select;
+    margin-block: 4px;
+    padding: 4px;
+    color: var(--light);
+    background: var(--inset);
+    border: 2px solid var(--line);
+    box-shadow: 0 4px 0 var(--bg);
+  }
+  .report-form select::picker-icon {
+    color: var(--cyan);
+  }
+  .report-form select:open {
+    border-color: var(--cyan);
+  }
+  .report-form select:open::picker-icon {
+    rotate: 180deg;
+  }
+  .report-form option {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.65rem;
+  }
+  .report-form option:checked {
+    background: #1a3548;
+    color: var(--cyan);
+  }
+  .report-form option:hover,
+  .report-form option:focus-visible {
+    background: #223950;
+    outline: 1px solid var(--cyan);
+    outline-offset: -1px;
+  }
+  .report-form option::checkmark {
+    color: var(--cyan);
+  }
+}
 .report-extra {
   border: 1px solid var(--line);
   background: var(--inset);
