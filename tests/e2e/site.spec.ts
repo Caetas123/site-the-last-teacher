@@ -67,6 +67,60 @@ test("accepts an English suggestion without contact details or attachments", asy
   await expect(page.getByRole("heading", { name: "Report sent" })).toBeVisible();
 });
 
+test("invites a collaborator, restricts actions, then suspends access immediately", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.getByText("Collaborators", { exact: true }).click();
+  const email = "qa-collaborator@example.test";
+  await page.getByLabel("Collaborator email").fill(email);
+  await page.getByRole("button", { name: "Create invitation" }).click();
+  const field = page.getByLabel("Invitation link");
+  await expect(field).not.toHaveValue("");
+  const link = await field.inputValue();
+  const collaborator = await browser.newPage({ baseURL: origin });
+  const password = "An isolated team credential";
+  await collaborator.goto(link);
+  await collaborator.getByLabel("Choose your password").fill(password);
+  await collaborator.getByLabel("Confirm password").fill(password);
+  await collaborator.getByRole("button", { name: "Activate access" }).click();
+  await expect(collaborator.getByRole("status")).toHaveText("Access activated.");
+  const replay = await collaborator.request.post("/api/admin/activate", {
+    headers: { origin },
+    data: { invite: new URL(link).hash.slice(1), password },
+  });
+  expect(replay.status()).toBe(400);
+  await collaborator.getByRole("link", { name: "Open team access" }).click();
+  await collaborator.getByLabel("E-mail").fill(email);
+  await collaborator.getByLabel("Password").fill(password);
+  await collaborator.getByRole("button", { name: "Sign in" }).click();
+  await expect(collaborator.getByRole("heading", { name: "Reports" })).toBeVisible();
+  await expect(collaborator.getByText("Collaborators", { exact: true })).toHaveCount(0);
+  expect((await collaborator.request.get("/api/admin/collaborators")).status()).toBe(403);
+  expect(
+    (
+      await collaborator.request.delete("/api/admin/reports/" + randomUUID(), {
+        headers: { origin },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await collaborator.request.post("/api/admin/patches", {
+        headers: { origin },
+        data: { version: "9.1.1", pt: ["Teste"], en: ["Test"] },
+      })
+    ).status(),
+  ).toBe(403);
+  const member = page.getByRole("form", { name: email });
+  await member.getByLabel("Active access").uncheck();
+  await member.getByRole("button", { name: "Save permissions" }).click();
+  await expect(member.getByText("Suspended", { exact: true })).toBeVisible();
+  expect((await collaborator.request.get("/api/admin/reports")).status()).toBe(403);
+  await collaborator.close();
+});
+
 test("three localized patch histories and immediate site note publication", async ({ page }) => {
   await page.goto("/pt-br/changelog");
   await expect(page.getByRole("heading", { name: /Versão/ }).first()).toBeVisible();
@@ -75,7 +129,7 @@ test("three localized patch histories and immediate site note publication", asyn
   await page.getByRole("link", { name: "Site", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Versão 1.0.0" })).toBeVisible();
   await signIn(page);
-  await page.getByText("Publish website patch notes", { exact: true }).click();
+  await page.locator("summary").filter({ hasText: "Publish website patch notes" }).click();
   await page.getByLabel("Version", { exact: true }).fill("1.0.1");
   await page.getByLabel("Portuguese (one item per line)").fill("Melhoria no formulário.");
   await page.getByLabel("English (one item per line)").fill("Report form improvements.");

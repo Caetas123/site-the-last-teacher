@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -8,11 +8,14 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 
 const db = await PGlite.create();
 const storage = await mkdtemp(join(tmpdir(), "tlt-site-e2e-"));
-await db.exec(
-  await readFile(new URL("../supabase/migrations/001_support.sql", import.meta.url), "utf8"),
-);
-await db.query("insert into public.support_admins(user_id) values($1)", [
+const migrations = new URL("../supabase/migrations/", import.meta.url);
+for (const file of (await readdir(migrations)).filter((name) => name.endsWith(".sql")).sort()) {
+  await db.exec(await readFile(new URL(file, migrations), "utf8"));
+}
+await db.exec("create table tlt_qa_auth(user_id uuid primary key, password_hash text not null)");
+await db.query("insert into public.support_admins(user_id,email,is_owner) values($1,$2,true)", [
   "6b5b55a4-9b4c-4420-a799-cc0bf7520001",
+  "qa@example.test",
 ]);
 const socket = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 3 });
 await socket.start();
