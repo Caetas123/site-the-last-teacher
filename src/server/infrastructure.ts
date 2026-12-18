@@ -5,6 +5,7 @@ import { fingerprint, safeEqual } from "./crypto";
 import { isIP } from "node:net";
 import { cookies } from "next/headers";
 import { z } from "zod";
+import { allows, type Permission, type TeamAccess } from "@/features/admin/permissions";
 
 export class Fault extends Error {
   constructor(
@@ -125,12 +126,20 @@ export async function login(request: Request, email: string, password: string) {
   let id: string, access: string, expires: number;
   if (qa()) {
     if (
-      !process.env.TLT_QA_PASSWORD ||
-      email !== "qa@example.test" ||
-      !safeEqual(password, process.env.TLT_QA_PASSWORD)
-    )
-      throw new Fault("credentials", 401);
-    id = qaAdmin;
+      email === "qa@example.test" &&
+      process.env.TLT_QA_PASSWORD &&
+      safeEqual(password, process.env.TLT_QA_PASSWORD)
+    ) {
+      id = qaAdmin;
+    } else {
+      const [local] = await db()<Array<{ user_id: string; password_hash: string }>>`
+        select a.user_id, q.password_hash from public.support_admins a
+        join tlt_qa_auth q using(user_id) where a.email=${email.toLowerCase()}
+      `;
+      if (!local || !safeEqual(local.password_hash, fingerprint("qa-auth:" + password)))
+        throw new Fault("credentials", 401);
+      id = local.user_id;
+    }
     expires = 1800;
     const payload = `${id}.${Date.now() + expires * 1000}`;
     access = payload + "." + fingerprint(payload);
@@ -142,7 +151,7 @@ export async function login(request: Request, email: string, password: string) {
     access = result.data.session.access_token;
     expires = Math.min(result.data.session.expires_in ?? 3600, 3600);
   }
-  if (!(await isAdmin(id))) throw new Fault("credentials", 401);
+  if (!(await staff(id))) throw new Fault("credentials", 401);
   const jar = await cookies();
   jar.set(session, access, {
     httpOnly: true,
@@ -153,12 +162,14 @@ export async function login(request: Request, email: string, password: string) {
   });
 }
 
-async function isAdmin(id: string) {
-  return (
-    (await db()`select 1 from public.support_admins where user_id = ${id} limit 1`).length === 1
-  );
+async function staff(id: string) {
+  const [row] = await db()<Array<{ is_owner: boolean; permissions: Permission[] }>>`
+    select is_owner,permissions from public.support_admins
+    where user_id=${id} and active and activation_hash is null
+  `;
+  return row ? { id, isOwner: row.is_owner, permissions: row.permissions } : null;
 }
-export async function admin() {
+export async function admin(permission?: Permission | "owner") {
   const value = (await cookies()).get(session)?.value;
   if (!value) throw new Fault("unauthorized", 401);
   let id: string;
@@ -166,7 +177,7 @@ export async function admin() {
     const [actor, expiry, sig] = value.split(".");
     if (
       !sig ||
-      actor !== qaAdmin ||
+      !z.uuid().safeParse(actor).success ||
       !(Number(expiry) > Date.now()) ||
       !safeEqual(sig, fingerprint(actor + "." + expiry))
     )
@@ -177,8 +188,17 @@ export async function admin() {
     if (result.error || !result.data.user) throw new Fault("unauthorized", 401);
     id = result.data.user.id;
   }
-  if (!(await isAdmin(id))) throw new Fault("forbidden", 403);
-  return id;
+  const access = await staff(id);
+  if (
+    !access ||
+    (permission === "owner" && !access.isOwner) ||
+    (permission && permission !== "owner" && !allows(access, permission))
+  )
+    throw new Fault("forbidden", 403);
+  return access;
+}
+export function teamAccess(access: TeamAccess): TeamAccess {
+  return { isOwner: access.isOwner, permissions: access.permissions };
 }
 export async function logout() {
   (await cookies()).delete(session);

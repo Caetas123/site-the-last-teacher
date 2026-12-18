@@ -33,7 +33,7 @@ try {
   const { data, error } = await auth.createUser({ email, password, email_confirm: true });
   if (error || !data.user) throw new Error("Could not create the Supabase user.");
   user = data.user;
-  await sql`insert into public.support_admins(user_id) values(${user.id})`;
+  await sql`insert into public.support_admins(user_id,email,is_owner) values(${user.id},${email.toLowerCase()},true)`;
   await writeFile(destination, `${email}\n${password}\n`, { flag: "wx", mode: 0o600 });
   console.log("Administrator created. Credential stored outside the repository.");
 } catch (error) {
