@@ -82,6 +82,31 @@ test("centers team sign-in between the header and footer on desktop and mobile",
   }
 });
 
+test("centers the mobile footer and arranges its links in two even rows", async ({ page }) => {
+  for (const [locale, width] of [
+    ["pt-br", 390],
+    ["en", 320],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/${locale}/admin`);
+    const footer = page.getByRole("contentinfo");
+    const [brand, links, first, second, third, fourth] = await Promise.all(
+      [
+        footer.getByText("The Last Teacher", { exact: true }),
+        footer.getByRole("navigation"),
+        ...(await footer.getByRole("link").all()),
+      ].map((element) => element.boundingBox()),
+    );
+    for (const box of [brand, links])
+      expect(Math.abs(box!.x + box!.width / 2 - width / 2)).toBeLessThan(2);
+    expect(first!.y).toBeCloseTo(second!.y, 0);
+    expect(third!.y).toBeCloseTo(fourth!.y, 0);
+    expect(third!.y).toBeGreaterThan(first!.y);
+    expect(first!.x).toBeCloseTo(third!.x, 0);
+    expect(second!.x).toBeCloseTo(fourth!.x, 0);
+  }
+});
+
 test("shows return links, centers the privacy text and opens GitHub in a new tab", async ({
   page,
   context,
@@ -94,8 +119,13 @@ test("shows return links, centers the privacy text and opens GitHub in a new tab
   await expect(page.getByRole("heading", { name: "Suporte", exact: true })).toBeVisible();
   const form = await page.locator(".report-form").boundingBox();
   const guide = await page.locator(".support-guide").boundingBox();
-  expect(form!.y + form!.height).toBeLessThan(guide!.y);
+  expect(guide!.y + guide!.height).toBeLessThan(form!.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const desktopForm = await page.locator(".report-form").boundingBox();
+  const desktopGuide = await page.locator(".support-guide").boundingBox();
+  expect(desktopForm!.y).toBeCloseTo(desktopGuide!.y, 0);
+  expect(desktopForm!.x + desktopForm!.width).toBeLessThan(desktopGuide!.x);
   await page.goto("/pt-br/changelog?product=launcher");
   await page.getByRole("link", { name: "Voltar ao início" }).click();
   await expect(page).toHaveURL(/\/pt-br$/);

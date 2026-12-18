@@ -24,7 +24,6 @@ export default async function SupportPage({ params }: { params: Promise<{ locale
         </p>
       </header>
       <div className="support-layout">
-        <ReportForm locale={locale} available={supportAvailable()} />
         <aside className="support-guide panel">
           <div className="support-guide-art" aria-hidden="true" />
           <h2>{t("Ao relatar um problema", "When reporting an issue")}</h2>
@@ -49,6 +48,9 @@ export default async function SupportPage({ params }: { params: Promise<{ locale
             )}
           </p>
         </aside>
+        <div className="support-report">
+          <ReportForm locale={locale} available={supportAvailable()} />
+        </div>
       </div>
     </div>
   );
