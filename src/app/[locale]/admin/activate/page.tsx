@@ -4,6 +4,7 @@ import { Activate } from "@/features/admin/activate";
 import { isLocale, tr } from "@/lib/i18n";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
 export default async function ActivatePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();

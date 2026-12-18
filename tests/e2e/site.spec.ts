@@ -70,6 +70,7 @@ test("accepts an English suggestion without contact details or attachments", asy
 test("a permanent collaborator can return and loses access on suspension", async ({
   page,
   browser,
+  request,
 }) => {
   await signIn(page);
   await page.getByText("Collaborators", { exact: true }).click();
@@ -114,9 +115,19 @@ test("a permanent collaborator can return and loses access on suspension", async
       })
     ).status(),
   ).toBe(403);
+  const previousCookie = (await collaborator.context().cookies()).find(
+    (cookie) => cookie.name === "tlt_support",
+  )!;
   expect(
     (await collaborator.request.post("/api/admin/logout", { headers: { origin } })).status(),
   ).toBe(200);
+  expect(
+    (
+      await request.get("/api/admin/me", {
+        headers: { cookie: previousCookie.name + "=" + previousCookie.value },
+      })
+    ).status(),
+  ).toBe(401);
   expect(
     (
       await collaborator.request.post("/api/admin/login", {
@@ -129,7 +140,7 @@ test("a permanent collaborator can return and loses access on suspension", async
   await member.getByLabel("Active access").uncheck();
   await member.getByRole("button", { name: "Save permissions" }).click();
   await expect(member.getByText("Suspended", { exact: true })).toBeVisible();
-  expect((await collaborator.request.get("/api/admin/reports")).status()).toBe(403);
+  expect((await collaborator.request.get("/api/admin/reports")).status()).toBe(401);
   await collaborator.close();
 });
 
@@ -188,7 +199,7 @@ test("a single-use account claims one session during concurrent sign-ins and log
       data: { email, password },
     });
     expect(retry.status()).toBe(401);
-    expect(await retry.json()).toEqual({ error: "single_session_used" });
+    expect(await retry.json()).toEqual({ error: "credentials" });
     await page.reload();
     await page.getByText("Collaborators", { exact: true }).click();
     await expect(page.getByRole("form", { name: email }).getByText("Access used")).toBeVisible();
@@ -198,11 +209,92 @@ test("a single-use account claims one session during concurrent sign-ins and log
   }
 });
 
+test("login failures look the same and abuse receives a retry interval", async ({
+  page,
+  request,
+}) => {
+  const headers = { origin, "x-tlt-qa-client": "192.0.2.10" };
+  for (const email of ["not-an-email", "qa@example.test", "unregistered@example.test"]) {
+    const result = await request.post("/api/admin/login", {
+      headers,
+      data: { email, password: "an invalid password" },
+    });
+    expect(result.status()).toBe(401);
+    expect(await result.json()).toEqual({ error: "credentials" });
+    expect(result.headers()["set-cookie"]).toBeUndefined();
+  }
+  await page.setExtraHTTPHeaders({ "x-tlt-qa-client": "192.0.2.11" });
+  const response = await page.goto("/pt-br/admin");
+  const policy = response?.headers()["content-security-policy"];
+  expect(policy).toMatch(/script-src[^;]+'nonce-/);
+  expect(policy?.match(/script-src [^;]+/)?.[0]).not.toContain("'unsafe-inline'");
+  await page.getByLabel("E-mail").fill("inválido");
+  await page.getByLabel("Senha").fill("senha de teste");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Credenciais inválidas." })).toHaveText(
+    "Credenciais inválidas.",
+  );
+  const flood = await Promise.all(
+    Array.from({ length: 10 }, (_, index) =>
+      request.post("/api/admin/login", {
+        headers,
+        data: { email: `scan-${index}@example.test`, password: "an invalid password" },
+      }),
+    ),
+  );
+  expect(flood.filter((item) => item.status() === 401)).toHaveLength(9);
+  const denied = flood.find((item) => item.status() === 429);
+  expect(denied).toBeDefined();
+  expect(Number(denied?.headers()["retry-after"])).toBeGreaterThan(0);
+  expect(await denied?.json()).toEqual({ error: "rate" });
+  const acrossClients = await Promise.all(
+    Array.from({ length: 9 }, (_, index) =>
+      request.post("/api/admin/login", {
+        headers: { origin, "x-tlt-qa-client": `192.0.2.${40 + index}` },
+        data: {
+          email: index % 2 ? "rate-account@example.test" : "Rate-Account@example.test",
+          password: "an invalid password",
+        },
+      }),
+    ),
+  );
+  expect(acrossClients.filter((result) => result.status() === 401)).toHaveLength(8);
+  expect(acrossClients.filter((result) => result.status() === 429)).toHaveLength(1);
+});
+
+test("API quotas protect public forms and protected downloads independently", async ({
+  request,
+}) => {
+  const headers = { origin, "x-tlt-qa-client": "192.0.2.20" };
+  const forms = await Promise.all(
+    Array.from({ length: 9 }, () =>
+      request.post("/api/support/reports", {
+        headers,
+        data: {},
+      }),
+    ),
+  );
+  expect(forms.filter((result) => result.status() === 400)).toHaveLength(8);
+  expect(forms.filter((result) => result.status() === 429)).toHaveLength(1);
+  expect((await request.post("/api/support/diagnostics", { headers, data: {} })).status()).toBe(
+    400,
+  );
+  const reads = await Promise.all(
+    Array.from({ length: 31 }, () => request.get("/api/admin/files/" + randomUUID(), { headers })),
+  );
+  expect(reads.filter((result) => result.status() === 401)).toHaveLength(30);
+  expect(reads.filter((result) => result.status() === 429)).toHaveLength(1);
+});
+
 test("three localized patch histories and immediate site note publication", async ({ page }) => {
   await page.goto("/pt-br/changelog");
   await expect(page.getByRole("heading", { name: /Versão/ }).first()).toBeVisible();
   await page.getByRole("link", { name: "Launcher", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Versão/ }).first()).toBeVisible();
+  await page.getByRole("link", { name: "Read in English" }).click();
+  await expect(page).toHaveURL(/\/en\/changelog\?product=launcher$/);
+  await page.getByRole("link", { name: "Ler em português" }).click();
+  await expect(page).toHaveURL(/\/pt-br\/changelog\?product=launcher$/);
   await page.getByRole("link", { name: "Site", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Versão 1.0.0" })).toBeVisible();
   await signIn(page);

@@ -1,10 +1,12 @@
 import "server-only";
 import postgres from "postgres";
 import { createClient } from "@supabase/supabase-js";
-import { fingerprint, safeEqual } from "./crypto";
+import { fingerprint, safeEqual, token } from "./crypto";
 import { isIP } from "node:net";
 import { cookies } from "next/headers";
 import { z } from "zod";
+import { routeLimits, type RouteLimit } from "@/lib/rate-limits";
+import { postgresTls } from "./postgres-tls.mjs";
 import {
   allows,
   type AccessMode,
@@ -16,6 +18,7 @@ export class Fault extends Error {
   constructor(
     public code: string,
     public status = 400,
+    public retryAfter?: number,
   ) {
     super(code);
   }
@@ -37,13 +40,12 @@ export function db() {
   const url = env("DATABASE_URL", "POSTGRES_URL", "SUPABASE_POSTGRES_URL");
   if (!url) throw new Fault("support_unavailable", 503);
   if (!database) {
-    const loopback = ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
     database = postgres(url, {
       max: qa() ? 1 : 2,
       idle_timeout: 15,
       connect_timeout: 5,
       prepare: false,
-      ssl: loopback ? false : "require",
+      ssl: postgresTls(url),
     });
   }
   return database;
@@ -60,20 +62,27 @@ export function supabase(mode: "service" | "public" = "service") {
           "SUPABASE_ANON_KEY",
         );
   if (!url || !key || !url.startsWith("https://")) throw new Fault("support_unavailable", 503);
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
+        const timeout = AbortSignal.timeout(12000);
+        const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+        return fetch(input, { ...init, signal });
+      },
+    },
+  });
 }
 export function requireOrigin(request: Request, native = false) {
   const origin = request.headers.get("origin");
   const fetchSite = request.headers.get("sec-fetch-site");
-  const host = request.headers.get("host");
   if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none")
     throw new Fault("origin", 403);
-  const url = new URL(request.url);
-  const allowed = [
-    url.origin,
-    ...(host && /^[\w.:[\]-]+$/.test(host) ? [`${qa() ? "http" : "https"}://${host}`] : []),
-  ];
-  if (origin ? !allowed.includes(origin) : !native) throw new Fault("origin", 403);
+  const configured =
+    process.env.SITE_ORIGIN ??
+    (process.env.VERCEL === "1" ? "https://the-last-teacher.vercel.app" : request.url);
+  const expected = new URL(configured).origin;
+  if (origin ? origin !== expected : !native) throw new Fault("origin", 403);
 }
 export async function readJson<T>(request: Request, schema: z.ZodType<T>, limit = 20000) {
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
@@ -107,28 +116,35 @@ export async function readJson<T>(request: Request, schema: z.ZodType<T>, limit 
   if (!parsed.success) throw new Fault("validation");
   return parsed.data;
 }
-export function requestFingerprint(request: Request, purpose: string) {
+function requestFingerprint(request: Request, purpose: string) {
   const value =
-    request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() ??
-    (process.env.VERCEL === "1"
-      ? request.headers.get("x-forwarded-for")?.split(",")[0].trim()
-      : "127.0.0.1");
+    process.env.VERCEL === "1"
+      ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim()
+      : ((qa() ? request.headers.get("x-tlt-qa-client") : null) ?? "127.0.0.1");
   return fingerprint(purpose + ":" + (value && isIP(value) ? value : "unknown"));
 }
 export async function rate(bucket: string, minutes: number, maximum: number) {
-  const window = Math.floor(Date.now() / (60000 * minutes)) * minutes;
+  const now = Date.now();
+  const window = Math.floor(now / (60000 * minutes)) * minutes;
   const [row] =
     await db()`insert into public.support_rate(bucket,window_start) values (${bucket},${window})
-    on conflict(bucket,window_start) do update set hits = public.support_rate.hits + 1 returning hits`;
-  if (row.hits > maximum) throw new Fault("rate", 429);
+    on conflict(bucket,window_start) do update set hits = public.support_rate.hits + 1
+    where public.support_rate.hits < ${maximum}
+    returning hits`;
+  if (!row)
+    throw new Fault("rate", 429, Math.max(1, Math.ceil(((window + minutes) * 60000 - now) / 1000)));
+}
+export async function limitRoute(request: Request, policy: RouteLimit) {
+  const { minutes, client, global } = routeLimits[policy];
+  await rate(requestFingerprint(request, policy), minutes, client);
+  await rate("global:" + policy, minutes, global);
 }
 
 const session = "tlt_support";
 const qaAdmin = "6b5b55a4-9b4c-4420-a799-cc0bf7520001";
-const singleSessionFingerprint = (access: string) => fingerprint("single-use-session:" + access);
-export async function login(request: Request, email: string, password: string) {
-  await rate(requestFingerprint(request, "login"), 15, 12);
-  await rate(fingerprint("account:" + email.toLowerCase()), 15, 20);
+// Keep the fingerprint namespace used by pre-migration single-use sessions.
+const sessionFingerprint = (access: string) => fingerprint("single-use-session:" + access);
+export async function login(email: string, password: string) {
   let id: string, access: string, expires: number;
   if (qa()) {
     if (
@@ -147,8 +163,7 @@ export async function login(request: Request, email: string, password: string) {
       id = local.user_id;
     }
     expires = 1800;
-    const payload = `${id}.${Date.now() + expires * 1000}`;
-    access = payload + "." + fingerprint(payload);
+    access = token();
   } else {
     const result = await supabase("public").auth.signInWithPassword({ email, password });
     if (result.error || !result.data.user || !result.data.session)
@@ -157,20 +172,22 @@ export async function login(request: Request, email: string, password: string) {
     access = result.data.session.access_token;
     expires = Math.min(result.data.session.expires_in ?? 3600, 3600);
   }
-  const member = await staff(id);
-  if (!member) throw new Fault("credentials", 401);
-  if (member.access_mode === "single_session") {
-    await db().begin(async (sql) => {
+  await db().begin(async (sql) => {
+    const [member] = await sql<Array<{ access_mode: AccessMode }>>`
+      select access_mode from public.support_admins
+      where user_id=${id} and active and activation_hash is null for update`;
+    if (!member) throw new Fault("credentials", 401);
+    if (member.access_mode === "single_session") {
       const [claimed] = await sql`update public.support_admins
-        set single_used_at=now(), single_session_fingerprint=${singleSessionFingerprint(access)},
-          single_session_expires_at=now()+make_interval(secs => ${expires}::double precision)
-        where user_id=${id} and active and activation_hash is null
-          and access_mode='single_session' and single_used_at is null
+        set single_used_at=now()
+        where user_id=${id} and single_used_at is null
         returning user_id`;
-      if (!claimed) throw new Fault("single_session_used", 401);
+      if (!claimed) throw new Fault("credentials", 401);
       await sql`insert into public.support_audit(actor,action,target) values(${id},'single_session_used',${id})`;
-    });
-  }
+    }
+    await sql`insert into public.support_sessions(fingerprint,user_id,expires_at)
+      values(${sessionFingerprint(access)},${id},now()+make_interval(secs => ${expires}::double precision))`;
+  });
   const jar = await cookies();
   jar.set(session, access, {
     httpOnly: true,
@@ -181,52 +198,29 @@ export async function login(request: Request, email: string, password: string) {
   });
 }
 
-async function staff(id: string) {
-  const [row] = await db()<
+export async function admin(permission?: Permission | "owner") {
+  const value = (await cookies()).get(session)?.value;
+  if (!value || value.length > 4096) throw new Fault("unauthorized", 401);
+  const [member] = await db()<
     Array<{
+      user_id: string;
       is_owner: boolean;
       permissions: Permission[];
       access_mode: AccessMode;
-      live_single_session: string | null;
+      active: boolean;
     }>
-  >`
-    select is_owner,permissions,access_mode,
-      case when single_session_expires_at>now() then single_session_fingerprint end as live_single_session
-    from public.support_admins
-    where user_id=${id} and active and activation_hash is null
-  `;
-  return row;
-}
-export async function admin(permission?: Permission | "owner") {
-  const value = (await cookies()).get(session)?.value;
-  if (!value) throw new Fault("unauthorized", 401);
-  let id: string;
-  if (qa()) {
-    const [actor, expiry, sig] = value.split(".");
-    if (
-      !sig ||
-      !z.uuid().safeParse(actor).success ||
-      !(Number(expiry) > Date.now()) ||
-      !safeEqual(sig, fingerprint(actor + "." + expiry))
-    )
-      throw new Fault("unauthorized", 401);
-    id = actor;
-  } else {
+  >`select a.user_id,a.is_owner,a.permissions,a.access_mode,a.active
+    from public.support_sessions s join public.support_admins a using(user_id)
+    where s.fingerprint=${sessionFingerprint(value)} and s.expires_at>now() and a.activation_hash is null`;
+  if (!member) throw new Fault("unauthorized", 401);
+  if (!member.active) throw new Fault("forbidden", 403);
+  if (!qa()) {
     const result = await supabase("public").auth.getUser(value);
-    if (result.error || !result.data.user) throw new Fault("unauthorized", 401);
-    id = result.data.user.id;
-  }
-  const member = await staff(id);
-  if (!member) throw new Fault("forbidden", 403);
-  if (
-    member.access_mode === "single_session" &&
-    (!member.live_single_session ||
-      !safeEqual(member.live_single_session, singleSessionFingerprint(value)))
-  ) {
-    throw new Fault("unauthorized", 401);
+    if (result.error || result.data.user?.id !== member.user_id)
+      throw new Fault("unauthorized", 401);
   }
   const access = {
-    id,
+    id: member.user_id,
     isOwner: member.is_owner,
     permissions: member.permissions,
     accessMode: member.access_mode,
@@ -250,8 +244,12 @@ export async function logout() {
   const access = jar.get(session)?.value;
   try {
     if (access) {
-      await db()`update public.support_admins set single_session_fingerprint=null,single_session_expires_at=null
-        where single_session_fingerprint=${singleSessionFingerprint(access)}`;
+      const key = sessionFingerprint(access);
+      await db().begin(async (sql) => {
+        await sql`delete from public.support_sessions where fingerprint=${key}`;
+        await sql`update public.support_admins set single_session_fingerprint=null,single_session_expires_at=null
+          where single_session_fingerprint=${key}`;
+      });
     }
   } finally {
     jar.delete(session);
@@ -262,10 +260,17 @@ export const readReportId = (id: string) => {
   if (!parsed.success) throw new Fault("invalid_id", 404);
   return parsed.data;
 };
-export const response = (payload: unknown, status = 200) =>
-  Response.json(payload, { status, headers: { "Cache-Control": "private, no-store" } });
+export const response = (payload: unknown, status = 200, retryAfter?: number) =>
+  Response.json(payload, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+      ...(retryAfter ? { "Retry-After": String(retryAfter) } : {}),
+    },
+  });
 export function failure(error: unknown) {
-  if (error instanceof Fault) return response({ error: error.code }, error.status);
+  if (error instanceof Fault)
+    return response({ error: error.code }, error.status, error.retryAfter);
   console.error("[support]", error instanceof Error ? error.name : "unknown");
   return response({ error: "support_unavailable" }, 503);
 }

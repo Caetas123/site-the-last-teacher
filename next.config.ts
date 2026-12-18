@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { browserPolicy } from "./src/lib/browser-policy";
 
 const config: NextConfig = {
   poweredByHeader: false,
@@ -14,10 +15,7 @@ const config: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), payment=()",
           },
-          {
-            key: "Content-Security-Policy",
-            value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
-          },
+          { key: "Content-Security-Policy", value: browserPolicy(undefined, true) },
         ],
       },
     ];

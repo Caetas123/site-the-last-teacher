@@ -1,5 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chooseLocale, isLocale } from "@/lib/i18n";
+import { browserPolicy } from "@/lib/browser-policy";
+
+function renderPage(request: NextRequest) {
+  const section = request.nextUrl.pathname.split("/")[2];
+  if (section !== "admin" && section !== "support") return NextResponse.next();
+  const nonce = crypto.randomUUID().replaceAll("-", "");
+  const policy = browserPolicy(nonce, section === "support");
+  const headers = new Headers(request.headers);
+  headers.set("Content-Security-Policy", policy);
+  const reply = NextResponse.next({ request: { headers } });
+  reply.headers.set("Content-Security-Policy", policy);
+  reply.headers.set("Cache-Control", "private, no-store");
+  return reply;
+}
 
 export function proxy(request: NextRequest) {
   const first = request.nextUrl.pathname.split("/")[1];
@@ -16,7 +30,7 @@ export function proxy(request: NextRequest) {
     return reply;
   }
   if (!isLocale(first) || request.nextUrl.searchParams.get("language") !== "1")
-    return NextResponse.next();
+    return renderPage(request);
   const url = request.nextUrl.clone();
   url.searchParams.delete("language");
   const reply = NextResponse.redirect(url);
