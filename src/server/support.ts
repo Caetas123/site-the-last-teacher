@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { decrypt, encrypt, fingerprint, safeEqual, token } from "./crypto";
 import {
@@ -14,12 +15,12 @@ import {
   db,
   failure,
   Fault,
+  limitRoute,
   login,
   logout,
   rate,
   readJson,
   readReportId,
-  requestFingerprint,
   requireOrigin,
   response,
 } from "./infrastructure";
@@ -48,8 +49,7 @@ type Report = {
 
 export async function report(request: Request) {
   requireOrigin(request);
-  await rate(requestFingerprint(request, "report"), 30, 8);
-  await rate("report-global", 60, 100);
+  await limitRoute(request, "report");
   const data = await readJson(request, reportSchema);
   const id = randomUUID(),
     proof = token();
@@ -106,7 +106,7 @@ export async function report(request: Request) {
 
 async function finishUpload(request: Request, id: string) {
   requireOrigin(request);
-  await rate(requestFingerprint(request, "finish"), 30, 24);
+  await limitRoute(request, "completion");
   const { proof } = await readJson(
     request,
     z.object({ proof: z.string().regex(/^[\w-]{43}$/) }).strict(),
@@ -134,8 +134,7 @@ async function finishUpload(request: Request, id: string) {
 
 async function diagnostic(request: Request) {
   requireOrigin(request, true);
-  await rate(requestFingerprint(request, "diagnostic"), 15, 10);
-  await rate("diagnostic-global", 60, 150);
+  await limitRoute(request, "diagnostic");
   const { eventId, component, locale, ...diagnostic } = await readJson(
     request,
     diagnosticSchema,
@@ -235,6 +234,7 @@ async function maintain(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !safeEqual(request.headers.get("authorization") ?? "", "Bearer " + secret))
     throw new Fault("unauthorized", 401);
+  await limitRoute(request, "maintenance");
   const expired = await db()<
     StoredFile[]
   >`select f.* from public.support_files f join public.support_reports r on r.id=f.report_id
@@ -247,7 +247,31 @@ async function maintain(request: Request) {
     and (r.created_at < now()-interval '180 days' or (r.status in ('resolved','closed') and r.updated_at < now()-interval '90 days'))`;
   await db()`delete from public.support_audit where happened_at < now()-interval '180 days'`;
   await db()`delete from public.support_rate where window_start < ${Math.floor(Date.now() / 60000) - 2880}`;
+  await db()`delete from public.support_sessions where expires_at<now()`;
   return response({ cleaned: expired.length });
+}
+
+const loginInput = z
+  .object({ email: z.string().trim().max(160), password: z.string().min(1).max(128) })
+  .strict();
+const loginEmail = z.email();
+async function signIn(request: Request) {
+  requireOrigin(request);
+  await limitRoute(request, "login");
+  const respondAfter = performance.now() + randomInt(350, 501);
+  try {
+    const { email, password } = await readJson(request, loginInput, 2000);
+    const normalized = email.toLowerCase();
+    await rate(fingerprint("login-account:" + normalized), 15, 8);
+    if (!loginEmail.safeParse(normalized).success) throw new Fault("credentials", 401);
+    await login(normalized, password);
+    return response({ success: true });
+  } catch (error) {
+    if (!(error instanceof Fault) || (error.status !== 400 && error.code !== "credentials"))
+      throw error;
+    await delay(Math.max(0, respondAfter - performance.now()));
+    return response({ error: "credentials" }, 401);
+  }
 }
 
 export async function handle(request: Request, path: string[]) {
@@ -266,22 +290,18 @@ export async function handle(request: Request, path: string[]) {
       return await finishUpload(request, readReportId(path[2]));
     if (action === "maintenance" && verb === "GET") return await maintain(request);
     if (path[0] === "fixture" && path.length === 2) return await fixtureAccess(request, path[1]);
-    if (action === "admin/login" && verb === "POST") {
-      requireOrigin(request);
-      const { email, password } = await readJson(
-        request,
-        z.object({ email: z.email().max(160), password: z.string().min(1).max(128) }).strict(),
-        2000,
-      );
-      await login(request, email, password);
-      return response({ success: true });
-    }
+    if (action === "admin/login" && verb === "POST") return await signIn(request);
     if (path[0] !== "admin") throw new Fault("not_found", 404);
     if (verb !== "GET") requireOrigin(request);
     if (action === "admin/logout" && verb === "POST") {
+      await limitRoute(request, "logout");
       await logout();
       return response({ success: true });
     }
+    await limitRoute(
+      request,
+      path[1] === "files" ? "attachmentRead" : verb === "GET" ? "teamRead" : "teamWrite",
+    );
     if (action === "admin/reports" && verb === "GET") {
       await admin("reports_read");
       return await list(request);

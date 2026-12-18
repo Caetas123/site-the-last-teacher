@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { resolve, relative, isAbsolute } from "node:path";
+import { postgresTls } from "../src/server/postgres-tls.mjs";
 
 const {
   DATABASE_URL,
@@ -27,7 +28,7 @@ if (!isAbsolute(fromRepo) && !fromRepo.startsWith(".."))
 const password = randomBytes(33).toString("base64url");
 const auth = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
   .auth.admin;
-const sql = postgres(connection, { ssl: "require", max: 1, prepare: false });
+const sql = postgres(connection, { ssl: postgresTls(connection), max: 1, prepare: false });
 let user;
 try {
   const { data, error } = await auth.createUser({ email, password, email_confirm: true });

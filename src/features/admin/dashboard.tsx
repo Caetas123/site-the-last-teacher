@@ -17,16 +17,9 @@ type Report = {
 };
 type FileEntry = { id: string; media_type: string; size_bytes: number; ready: boolean };
 type Entry = { report: Report; files: FileEntry[] };
-export function Dashboard({
-  locale,
-  initialAccess,
-  available,
-}: {
-  locale: Locale;
-  initialAccess: TeamAccess | null;
-  available: boolean;
-}) {
-  const [access, setAccess] = useState(initialAccess);
+export function Dashboard({ locale, available }: { locale: Locale; available: boolean }) {
+  const [access, setAccess] = useState<TeamAccess | null>(null);
+  const [loadingAccess, setLoadingAccess] = useState(available);
   const canRead = allows(access, "reports_read");
   const canTriage = allows(access, "reports_triage");
   const canDelete = allows(access, "reports_delete");
@@ -57,11 +50,11 @@ export function Dashboard({
       }
       setError(
         reason instanceof ClientError && reason.message === "credentials"
-          ? t("Confira seu e-mail e senha.", "Check your email and password.")
-          : reason instanceof ClientError && reason.message === "single_session_used"
+          ? t("Credenciais inválidas.", "Invalid credentials.")
+          : reason instanceof ClientError && reason.message === "rate"
             ? t(
-                "A sessão única desta conta já foi usada.",
-                "This account's single session has already been used.",
+                "Muitas solicitações. Aguarde e tente novamente.",
+                "Too many requests. Wait and try again.",
               )
             : reason instanceof ClientError && reason.message === "version_exists"
               ? t("Esta versão já foi publicada.", "This version is already published.")
@@ -78,6 +71,21 @@ export function Dashboard({
     setList(data.rows);
     setMore(data.more);
   }, [status, component, offset]);
+  useEffect(() => {
+    if (!available) return;
+    let mounted = true;
+    void jsonRequest<TeamAccess>("/api/admin/me")
+      .then((session) => {
+        if (mounted) setAccess(session);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setLoadingAccess(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [available]);
   useEffect(() => {
     if (!canRead) return;
     const id = setTimeout(() => {
@@ -138,9 +146,11 @@ export function Dashboard({
       )}
     </>
   );
+  if (loadingAccess)
+    return <p role="status">{t("Carregando área da equipe…", "Loading team access…")}</p>;
   if (!access)
     return (
-      <form className="panel login form-grid" onSubmit={signIn}>
+      <form className="panel login form-grid" onSubmit={signIn} noValidate>
         {!available && (
           <p className="notice error">
             {t("O painel está indisponível no momento.", "Team access is currently unavailable.")}

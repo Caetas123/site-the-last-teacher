@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
+import { postgresTls } from "../src/server/postgres-tls.mjs";
 
 const {
   SITE_ORIGIN: origin,
@@ -27,7 +28,7 @@ const browser = await chromium.launch();
 const team = await browser.newPage({ baseURL: origin });
 const visitor = await browser.newPage({ baseURL: origin });
 const contributor = await browser.newPage({ baseURL: origin });
-const sql = postgres(DATABASE_URL, { ssl: "require", max: 1, prepare: false });
+const sql = postgres(DATABASE_URL, { ssl: postgresTls(DATABASE_URL), max: 1, prepare: false });
 const auth = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).auth.admin;
 const write = { origin };
 const time = randomUUID().slice(0, 8);
@@ -36,6 +37,7 @@ const collaboratorEmail = "tlt-production-qa-" + time + "@example.com";
 const collaboratorPassword = randomUUID() + randomUUID().slice(0, 16);
 let reportId;
 const createdAccounts = new Map();
+const nativeReports = [];
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function login(page, email, password) {
@@ -170,7 +172,7 @@ try {
   await member.getByLabel("Active access").uncheck();
   await member.getByRole("button", { name: "Save permissions" }).click();
   await member.getByText("Suspended", { exact: true }).waitFor();
-  assert.equal((await contributor.request.get("/api/admin/reports")).status(), 403);
+  assert.equal((await contributor.request.get("/api/admin/reports")).status(), 401);
   console.log(
     "Production: a permanent account could sign in again. Its invitation worked once, permissions changed live and suspension revoked access.",
   );
@@ -201,28 +203,57 @@ try {
     "single_session",
   );
   assert.equal((await accepted.request.get("/api/admin/reports")).status(), 200);
-  const [expiry] =
-    await sql`select extract(epoch from single_session_expires_at-single_used_at) as seconds
-    from public.support_admins where user_id=${singleId}`;
+  const [expiry] = await sql`select extract(epoch from s.expires_at-a.single_used_at) as seconds
+    from public.support_sessions s join public.support_admins a using(user_id) where user_id=${singleId}`;
   assert.ok(Number(expiry.seconds) > 0 && Number(expiry.seconds) <= 3600);
-  await sql`update public.support_admins set single_session_expires_at=now()-interval '1 second'
-    where user_id=${singleId} and lower(email)=${singleEmail}`;
+  await sql`update public.support_sessions s set expires_at=now()-interval '1 second'
+    from public.support_admins a where s.user_id=a.user_id and a.user_id=${singleId} and lower(a.email)=${singleEmail}`;
   assert.equal((await accepted.request.get("/api/admin/reports")).status(), 401);
   const retry = await accepted.request.post("/api/admin/login", {
     headers: write,
     data: { email: singleEmail, password: singlePassword },
   });
   assert.equal(retry.status(), 401);
-  assert.equal((await retry.json()).error, "single_session_used");
+  assert.equal((await retry.json()).error, "credentials");
+  for (const email of ["invalid-email", collaboratorEmail, "qa-missing-" + time + "@example.com"]) {
+    const result = await visitor.request.post("/api/admin/login", {
+      headers: write,
+      data: { email, password: "a wrong smoke-test password" },
+    });
+    assert.equal(result.status(), 401);
+    assert.deepEqual(await result.json(), { error: "credentials" });
+  }
+  console.log(
+    "Production: malformed, existing and unknown account emails returned the same HTTP status and error.",
+  );
   console.log(
     "Production: competing logins created exactly one session, and the exhausted account could not return after expiry.",
   );
+
+  for (const diagnostic of [
+    { component: "game", code: "GAME_RUNTIME_EXCEPTION", gameVersion: "1.0.4" },
+    { component: "launcher", code: "LAUNCHER_OPERATION_ERROR", launcherVersion: "1.1.22" },
+  ]) {
+    const eventId = randomUUID();
+    nativeReports.push(eventId);
+    const sent = await visitor.request.post("/api/support/diagnostics", {
+      data: { ...diagnostic, locale: "pt-br", eventId },
+    });
+    assert.equal(sent.status(), 201);
+    const fetched = await team.request.get("/api/admin/reports/" + eventId);
+    assert.equal(fetched.status(), 200);
+    assert.match(JSON.stringify(await fetched.json()), new RegExp(diagnostic.code));
+  }
+  console.log("Production: game and launcher diagnostic events reached the support panel.");
 } finally {
   if (reportId) {
     if (!(await team.request.get("/api/admin/me")).ok())
       await login(team, adminEmail, adminPassword);
     const deleted = await team.request.delete("/api/admin/reports/" + reportId, { headers: write });
     assert.ok(deleted.ok(), "Production synthetic report cleanup");
+  }
+  for (const id of nativeReports) {
+    await sql`delete from public.support_reports where id=${id} and kind='diagnostic'`;
   }
   for (const [id, email] of createdAccounts) {
     await sql`delete from public.support_admins where user_id=${id} and email=${email} and not is_owner`;

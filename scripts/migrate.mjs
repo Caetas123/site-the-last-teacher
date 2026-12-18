@@ -1,6 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
+import { postgresTls } from "../src/server/postgres-tls.mjs";
 
 const {
   DATABASE_URL,
@@ -16,7 +17,7 @@ const url = SUPABASE_URL ?? NEXT_PUBLIC_SUPABASE_URL;
 const key = SUPABASE_SERVICE_ROLE_KEY ?? SUPABASE_SECRET_KEY;
 if (!connection || !url?.startsWith("https://") || !key)
   throw new Error("Configure the database and Storage credentials first.");
-const sql = postgres(connection, { ssl: "require", max: 1 });
+const sql = postgres(connection, { ssl: postgresTls(connection), max: 1, prepare: false });
 try {
   const path = new URL("../supabase/migrations/", import.meta.url);
   await sql.begin(async (tx) => {
