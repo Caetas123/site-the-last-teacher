@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { tr, type Locale } from "@/lib/i18n";
 import { ClientError, jsonRequest } from "@/features/support/client";
+import { allows, type TeamAccess } from "./permissions";
+import { Collaborators } from "./collaborators";
 
 type Report = {
   id: string;
@@ -17,14 +19,18 @@ type FileEntry = { id: string; media_type: string; size_bytes: number; ready: bo
 type Entry = { report: Report; files: FileEntry[] };
 export function Dashboard({
   locale,
-  initiallySignedIn,
+  initialAccess,
   available,
 }: {
   locale: Locale;
-  initiallySignedIn: boolean;
+  initialAccess: TeamAccess | null;
   available: boolean;
 }) {
-  const [signedIn, setSignedIn] = useState(initiallySignedIn);
+  const [access, setAccess] = useState(initialAccess);
+  const canRead = allows(access, "reports_read");
+  const canTriage = allows(access, "reports_triage");
+  const canDelete = allows(access, "reports_delete");
+  const canPublish = allows(access, "patches_publish");
   const [list, setList] = useState<Report[]>([]);
   const [entry, setEntry] = useState<Entry>();
   const [status, setStatus] = useState("");
@@ -44,8 +50,11 @@ export function Dashboard({
   const products = { game: t("Jogo", "Game"), launcher: "Launcher", site: t("Site", "Website") };
   const handleError = useCallback(
     (reason: unknown) => {
-      if (reason instanceof ClientError && ["unauthorized", "forbidden"].includes(reason.message))
-        setSignedIn(false);
+      if (reason instanceof ClientError && reason.message === "unauthorized") {
+        setAccess(null);
+        setList([]);
+        setEntry(undefined);
+      }
       setError(
         reason instanceof ClientError && reason.message === "credentials"
           ? t("Confira seu e-mail e senha.", "Check your email and password.")
@@ -65,12 +74,12 @@ export function Dashboard({
     setMore(data.more);
   }, [status, component, offset]);
   useEffect(() => {
-    if (!signedIn) return;
+    if (!canRead) return;
     const id = setTimeout(() => {
       void refresh().catch(handleError);
     }, 0);
     return () => clearTimeout(id);
-  }, [signedIn, refresh, handleError]);
+  }, [canRead, refresh, handleError]);
   async function run(task: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -88,7 +97,7 @@ export function Dashboard({
     const body = Object.fromEntries(new FormData(event.currentTarget));
     void run(async () => {
       await jsonRequest("/api/admin/login", "POST", body);
-      setSignedIn(true);
+      setAccess(await jsonRequest<TeamAccess>("/api/admin/me"));
     });
   }
   function submitNote(event: FormEvent<HTMLFormElement>) {
@@ -124,7 +133,7 @@ export function Dashboard({
       )}
     </>
   );
-  if (!signedIn)
+  if (!access)
     return (
       <form className="panel login form-grid" onSubmit={signIn}>
         {!available && (
@@ -173,7 +182,7 @@ export function Dashboard({
           onClick={() =>
             void run(async () => {
               await jsonRequest("/api/admin/logout", "POST");
-              setSignedIn(false);
+              setAccess(null);
               setEntry(undefined);
               setList([]);
             })
@@ -183,81 +192,83 @@ export function Dashboard({
         </button>
       </div>
       {feedback}
-      <section className="panel form-grid">
-        <h2>{t("Relatos", "Reports")}</h2>
-        <div className="two-col">
-          <label>
-            {t("Situação", "Status")}
-            <select
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="">{t("Todas", "All statuses")}</option>
-              {Object.entries(states).map(([key, value]) => (
-                <option key={key} value={key}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t("Produto", "Product")}
-            <select
-              value={component}
-              onChange={(event) => {
-                setComponent(event.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="">{t("Todos", "All products")}</option>
-              {Object.entries(products).map(([key, value]) => (
-                <option key={key} value={key}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="report-list">
-          {list.length ? (
-            list.map((report) => (
-              <button
-                className="report-item"
-                key={report.id}
-                onClick={() =>
-                  void run(async () => {
-                    setEntry(await jsonRequest<Entry>("/api/admin/reports/" + report.id));
-                  })
-                }
+      {canRead && (
+        <section className="panel form-grid">
+          <h2>{t("Relatos", "Reports")}</h2>
+          <div className="two-col">
+            <label>
+              {t("Situação", "Status")}
+              <select
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                  setOffset(0);
+                }}
               >
-                <strong>{String(report.detail.title ?? report.id)}</strong>
-                <br />
-                <small>
-                  {componentLabel(report.component)} · {stateLabel(report.status)}
-                </small>
+                <option value="">{t("Todas", "All statuses")}</option>
+                {Object.entries(states).map(([key, value]) => (
+                  <option key={key} value={key}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("Produto", "Product")}
+              <select
+                value={component}
+                onChange={(event) => {
+                  setComponent(event.target.value);
+                  setOffset(0);
+                }}
+              >
+                <option value="">{t("Todos", "All products")}</option>
+                {Object.entries(products).map(([key, value]) => (
+                  <option key={key} value={key}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="report-list">
+            {list.length ? (
+              list.map((report) => (
+                <button
+                  className="report-item"
+                  key={report.id}
+                  onClick={() =>
+                    void run(async () => {
+                      setEntry(await jsonRequest<Entry>("/api/admin/reports/" + report.id));
+                    })
+                  }
+                >
+                  <strong>{String(report.detail.title ?? report.id)}</strong>
+                  <br />
+                  <small>
+                    {componentLabel(report.component)} · {stateLabel(report.status)}
+                  </small>
+                </button>
+              ))
+            ) : (
+              <p>{t("Nenhum relato encontrado.", "No reports found.")}</p>
+            )}
+          </div>
+          <div className="row">
+            {offset > 0 && (
+              <button className="button" onClick={() => setOffset(offset - 40)}>
+                {t("Anterior", "Previous")}
               </button>
-            ))
-          ) : (
-            <p>{t("Nenhum relato encontrado.", "No reports found.")}</p>
-          )}
-        </div>
-        <div className="row">
-          {offset > 0 && (
-            <button className="button" onClick={() => setOffset(offset - 40)}>
-              {t("Anterior", "Previous")}
-            </button>
-          )}
-          {more && (
-            <button className="button" onClick={() => setOffset(offset + 40)}>
-              {t("Próxima", "Next")}
-            </button>
-          )}
-        </div>
-      </section>
-      {entry && (
+            )}
+            {more && (
+              <button className="button" onClick={() => setOffset(offset + 40)}>
+                {t("Próxima", "Next")}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+      {canRead && entry && (
         <section
           className="panel report-detail"
           aria-label={t("Detalhes do relato", "Report details")}
@@ -305,81 +316,88 @@ export function Dashboard({
             </ul>
           )}
           <div className="two-col">
-            <label>
-              {t("Alterar situação", "Change status")}
-              <select
-                disabled={busy}
-                value={entry.report.status}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  void run(async () => {
-                    await jsonRequest("/api/admin/reports/" + entry.report.id, "PATCH", {
-                      status: value,
+            {canTriage && (
+              <label>
+                {t("Alterar situação", "Change status")}
+                <select
+                  disabled={busy}
+                  value={entry.report.status}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    void run(async () => {
+                      await jsonRequest("/api/admin/reports/" + entry.report.id, "PATCH", {
+                        status: value,
+                      });
+                      setEntry({ ...entry, report: { ...entry.report, status: value } });
+                      await refresh();
                     });
-                    setEntry({ ...entry, report: { ...entry.report, status: value } });
-                    await refresh();
-                  });
-                }}
-              >
-                {Object.entries(states).map(([key, value]) => (
-                  <option value={key} key={key}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
+                  }}
+                >
+                  {Object.entries(states).map(([key, value]) => (
+                    <option value={key} key={key}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="row">
               <button className="button" onClick={() => setEntry(undefined)}>
                 {t("Fechar detalhes", "Close details")}
               </button>
-              <button
-                className="button"
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    !window.confirm(
-                      t(
-                        "Excluir este relato e seus anexos definitivamente?",
-                        "Permanently delete this report and its attachments?",
-                      ),
+              {canDelete && (
+                <button
+                  className="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        t(
+                          "Excluir este relato e seus anexos definitivamente?",
+                          "Permanently delete this report and its attachments?",
+                        ),
+                      )
                     )
-                  )
-                    return;
-                  void run(async () => {
-                    await jsonRequest("/api/admin/reports/" + entry.report.id, "DELETE");
-                    setEntry(undefined);
-                    await refresh();
-                  });
-                }}
-              >
-                {t("Excluir", "Delete")}
-              </button>
+                      return;
+                    void run(async () => {
+                      await jsonRequest("/api/admin/reports/" + entry.report.id, "DELETE");
+                      setEntry(undefined);
+                      await refresh();
+                    });
+                  }}
+                >
+                  {t("Excluir", "Delete")}
+                </button>
+              )}
             </div>
           </div>
         </section>
       )}
-      <details className="panel">
-        <summary>{t("Publicar atualização do site", "Publish website patch notes")}</summary>
-        <form className="form-grid" onSubmit={submitNote}>
-          <label>
-            {t("Versão", "Version")}
-            <input name="version" placeholder="1.0.1" required maxLength={14} />
-          </label>
-          <label>
-            {t("Português (um item por linha)", "Portuguese (one item per line)")}
-            <textarea name="pt" required maxLength={2500} />
-          </label>
-          <label>
-            {t("Inglês (um item por linha)", "English (one item per line)")}
-            <textarea name="en" required maxLength={2500} />
-          </label>
-          <div>
-            <button className="button primary" disabled={busy}>
-              {t("Publicar nota", "Publish patch note")}
-            </button>
-          </div>
-        </form>
-      </details>
+      {canPublish && (
+        <details className="panel">
+          <summary>{t("Publicar atualização do site", "Publish website patch notes")}</summary>
+          <form className="form-grid" onSubmit={submitNote}>
+            <label>
+              {t("Versão", "Version")}
+              <input name="version" placeholder="1.0.1" required maxLength={14} />
+            </label>
+            <label>
+              {t("Português (um item por linha)", "Portuguese (one item per line)")}
+              <textarea name="pt" required maxLength={2500} />
+            </label>
+            <label>
+              {t("Inglês (um item por linha)", "English (one item per line)")}
+              <textarea name="en" required maxLength={2500} />
+            </label>
+            <div>
+              <button className="button primary" disabled={busy}>
+                {t("Publicar nota", "Publish patch note")}
+              </button>
+            </div>
+          </form>
+        </details>
+      )}
+      {access.isOwner && <Collaborators locale={locale} />}
     </div>
   );
 }

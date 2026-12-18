@@ -40,6 +40,14 @@ The app can serve the landing page and public notes while support is unconfigure
 
 `POST /api/support/diagnostics` receives JSON matching the public schema in [contracts.ts](../src/lib/contracts.ts): random event ID, game or launcher component, locale, allowlisted code, optional hexadecimal system code and available versions. Repeating the same event ID does not duplicate a report. Native clients send after the player clicks. Full exception messages, logs, usernames, filesystem paths, credentials and screenshots are excluded from automatic diagnostics. Players can copy the same safe details or send more context through the web form. A process that closes before showing an error can only be reported by a component that remains open.
 
+## Team access
+
+The first owner is provisioned with `npm run admin:create`. Only owners can enroll a collaborator, grant permissions or suspend access. In the team dashboard, enter the collaborator's email, select the permissions and copy the invitation. Share the link privately. It expires in 48 hours and works once. The collaborator sets their own password and signs in through the same dashboard. Public registration can stay disabled in Supabase Auth.
+
+Report reading includes the ability to download attachments. Triage and deletion are separate permissions and imply reading. Publishing site patch notes is independent. The API checks the current database grants for each authorized request, so permission changes and suspensions also apply to sessions that are already open.
+
+To check the HTTPS production stack, set `TLT_OWNER_CREDENTIAL` to the private credential file and load the production environment from secure storage, then run `node scripts/smoke-production.mjs`. The script uploads a PNG and a video over 4.5 MB through the public form, compares downloaded file hashes, tests invitation activation and live permission changes, and removes the synthetic records.
+
 ## Patch notes
 
 Game and launcher releases use Markdown with sections headed `## Português (Brasil)` and `## English`, followed by one bullet per change. Keep the semantic version in the release title. The website combines repeat entries under the same version, sorts by version and refreshes release data without a deployment. Use the admin panel for a website release note, with equal numbers of Portuguese and English items. [GitHub Releases API](https://docs.github.com/en/rest/releases/releases)

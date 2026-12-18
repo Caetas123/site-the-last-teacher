@@ -282,17 +282,24 @@ export async function handle(request: Request, path: string[]) {
       await logout();
       return response({ success: true });
     }
-    const actor = await admin();
-    if (action === "admin/reports" && verb === "GET") return await list(request);
+    if (action === "admin/reports" && verb === "GET") {
+      await admin("reports_read");
+      return await list(request);
+    }
     if (path[1] === "reports" && path.length === 3) {
       const id = readReportId(path[2]);
-      if (verb === "GET") return await detail(id);
-      if (verb === "PATCH") return await changeStatus(request, actor, id);
-      if (verb === "DELETE") return await deleteReport(id, actor);
+      if (verb === "GET") {
+        await admin("reports_read");
+        return await detail(id);
+      }
+      if (verb === "PATCH")
+        return await changeStatus(request, (await admin("reports_triage")).id, id);
+      if (verb === "DELETE") return await deleteReport(id, (await admin("reports_delete")).id);
     }
     if (path[1] === "files" && path.length === 3 && verb === "GET")
-      return await getAttachment(readReportId(path[2]), actor);
-    if (action === "admin/patches" && verb === "POST") return await publishNote(request, actor);
+      return await getAttachment(readReportId(path[2]), (await admin("reports_read")).id);
+    if (action === "admin/patches" && verb === "POST")
+      return await publishNote(request, (await admin("patches_publish")).id);
     throw new Fault("not_found", 404);
   } catch (error) {
     return failure(error);
