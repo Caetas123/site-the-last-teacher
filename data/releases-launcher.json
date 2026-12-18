@@ -1,0 +1,170 @@
+[
+  {
+    "tag_name": "launcher-v1.1.21",
+    "name": "The Last Teacher Launcher 1.1.21",
+    "body": "## Português (Brasil)\r\n- Ao abrir o launcher, você pode instalar uma versão mais recente pelo botão Atualizar launcher.\r\n\r\n## English\r\n- When you open the launcher, you can install a newer version using the Update launcher button.\r\n",
+    "published_at": "2026-12-18T10:12:09Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.21"
+  },
+  {
+    "tag_name": "launcher-v1.1.20",
+    "name": "The Last Teacher Launcher 1.1.20",
+    "body": "## Português (Brasil)\r\n- Assista ao novo trailer com Diego, Jamanta, Renata e Carriero na tela inicial, mesmo sem internet.\r\n- Você pode pausar o trailer ou silenciar o som. O launcher guarda suas escolhas e pausa o vídeo quando você muda de janela.\r\n- Os botões de som e pausa agora destacam corretamente o botão sob o cursor.\r\n\r\n## English\r\n- Watch the new trailer featuring Diego, Jamanta, Renata and Carriero on the home screen, even when offline.\r\n- You can pause the trailer or mute the sound. The launcher remembers your choices and pauses the video when you switch windows.\r\n- The sound and pause buttons now correctly highlight the button under the pointer.\r\n",
+    "published_at": "2026-12-18T01:10:47Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.20"
+  },
+  {
+    "tag_name": "launcher-v1.1.9",
+    "name": "The Last Teacher Launcher 1.1.9",
+    "body": "## Português (Brasil)\r\n- O launcher tem um repositório e um instalador próprios. As atualizações e notas do jogo continuam disponíveis pelo repositório do jogo.\r\n\r\n## English\r\n- The launcher has its own repository and installer. Game updates and patch notes are available from the game repository.\r\n",
+    "published_at": "2026-12-14T00:47:18Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.9"
+  },
+  {
+    "tag_name": "launcher-v1.1.8",
+    "name": "The Last Teacher Launcher 1.1.8",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49184626018).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49184626018).\r\n\r\n## Português (Brasil)\r\n- A compilação do jogo para publicação é acionada apenas por pushes na main.\r\n\r\n## English\r\n- The game build for releases is triggered only by pushes to main.\r\n",
+    "published_at": "2026-12-14T08:50:16Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.8"
+  },
+  {
+    "tag_name": "launcher-v1.1.19",
+    "name": "The Last Teacher Launcher 1.1.19",
+    "body": "## Português (Brasil)\r\n- O launcher e o instalador agora usam o ícone TLT em pixel art.\r\n\r\n## English\r\n- The launcher and installer now use the TLT pixel-art icon.\r\n",
+    "published_at": "2026-12-14T23:55:58Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.19"
+  },
+  {
+    "tag_name": "launcher-v1.1.18",
+    "name": "The Last Teacher Launcher 1.1.18",
+    "body": "## Português (Brasil)\r\n- A janela do launcher agora tem botões para minimizar, maximizar, restaurar e fechar. Ao maximizar, o botão Jogar continua visível acima da barra de tarefas.\r\n\r\n## English\r\n- The launcher window now has buttons to minimize, maximize, restore and close it. The Play button stays visible above the taskbar when the window is maximized.\r\n",
+    "published_at": "2026-12-14T09:43:43Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.18"
+  },
+  {
+    "tag_name": "launcher-v1.1.17",
+    "name": "The Last Teacher Launcher 1.1.17",
+    "body": "## Português (Brasil)\r\n- Se a publicação original do jogo sair do ar, o reparo busca os blocos em um acervo separado e verifica a integridade antes de restaurar os arquivos.\r\n\r\n## English\r\n- If the original game release is unavailable, repair fetches the required blocks from a separate archive and verifies them before restoring the files.\r\n",
+    "published_at": "2026-12-14T09:15:37Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.17"
+  },
+  {
+    "tag_name": "launcher-v1.1.16",
+    "name": "The Last Teacher Launcher 1.1.16",
+    "body": "## Português (Brasil)\r\n- O reparo da primeira distribuição do jogo 1.0.1 agora usa os arquivos da publicação 1.0.1 mais recente. Se você instalou a primeira distribuição, atualize o launcher para continuar podendo reparar os arquivos.\r\n\r\n## English\r\n- File repair for the first game 1.0.1 build now uses the files from the newer 1.0.1 release. If you installed the first build, update the launcher to keep file repair working.\r\n",
+    "published_at": "2026-12-14T08:43:39Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.16"
+  },
+  {
+    "tag_name": "launcher-v1.1.15",
+    "name": "The Last Teacher Launcher 1.1.15",
+    "body": "## Português (Brasil)\r\n- O reparo de instalações antigas do jogo 1.0.0 usa os arquivos reunidos na publicação original. Se você ainda joga na 1.0.0, instale este launcher para continuar podendo reparar os arquivos.\r\n\r\n## English\r\n- Repairing older game 1.0.0 installations now uses the files collected on the original release. If you still play 1.0.0, install this launcher to keep file repair working.\r\n",
+    "published_at": "2026-12-14T08:30:24Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.15"
+  },
+  {
+    "tag_name": "launcher-v1.1.14",
+    "name": "The Last Teacher Launcher 1.1.14",
+    "body": "## Português (Brasil)\r\n- O instalador para Windows agora é o único anexo da equipe na página da versão. As notas continuam aparecendo no launcher antes de atualizar.\r\n\r\n## English\r\n- The Windows installer is now the only file the team attaches to the release. Patch notes still appear in the launcher before you update.\r\n",
+    "published_at": "2026-12-14T04:08:57Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.14"
+  },
+  {
+    "tag_name": "launcher-v1.1.13",
+    "name": "The Last Teacher Launcher 1.1.13",
+    "body": "## Português (Brasil)\r\n- O launcher busca as notas da versão mais recente publicada, mesmo antes de instalar a atualização.\r\n\r\n## English\r\n- The launcher shows patch notes from the latest published version before you install the update.\r\n",
+    "published_at": "2026-12-14T03:50:14Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.13"
+  },
+  {
+    "tag_name": "launcher-v1.1.12",
+    "name": "The Last Teacher Launcher 1.1.12",
+    "body": "## Português (Brasil)\r\n- Se o jogo continuar sem abrir, use Copiar detalhes do erro para enviar o diagnóstico à equipe.\r\n\r\n## English\r\n- If the game still does not open, use Copy error details to share a report with the game team.\r\n",
+    "published_at": "2026-12-14T03:30:50Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.12"
+  },
+  {
+    "tag_name": "launcher-v1.1.11",
+    "name": "The Last Teacher Launcher 1.1.11",
+    "body": "## Português (Brasil)\r\n- O aviso de falha ao abrir o jogo agora explica o que tentar depois da verificação dos arquivos.\r\n\r\n## English\r\n- The startup error explains what to try after the game files have been checked.\r\n",
+    "published_at": "2026-12-14T03:20:31Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.11"
+  },
+  {
+    "tag_name": "launcher-v1.1.10",
+    "name": "The Last Teacher Launcher 1.1.10",
+    "body": "## Português (Brasil)\r\n- Os botões Atualizar e Jogar sem atualizar agora têm o mesmo tamanho.\r\n- Ao abrir o launcher novamente, a janela existente volta para a frente.\r\n\r\n## English\r\n- The Update and Play without updating buttons are now the same size.\r\n- Opening the launcher again brings its existing window to the foreground.\r\n",
+    "published_at": "2026-12-14T02:28:52Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.10"
+  },
+  {
+    "tag_name": "launcher-v1.1.7",
+    "name": "The Last Teacher Launcher 1.1.7",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49181748654).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49181748654).\r\n\r\n## Português (Brasil)\r\n- O GitHub Actions gera e publica as atualizações do launcher. Quando os arquivos do jogo continuam iguais, a publicação reaproveita a versão já verificada.\r\n\r\n## English\r\n- GitHub Actions builds and publishes launcher updates. Releases reuse the verified game version when the game files are unchanged.\r\n",
+    "published_at": "2026-12-14T08:50:16Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.7"
+  },
+  {
+    "tag_name": "launcher-v1.1.6",
+    "name": "The Last Teacher Launcher 1.1.6",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49123239613).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49123239613).\r\n\r\n## Português (Brasil)\r\n- As notas da mesma versão do jogo aparecem juntas, sem repetir itens.\r\n- O resultado do reparo de arquivos aparece em uma janela.\r\n- As releases do GitHub mostram as versões do jogo e do launcher no título.\r\n\r\n## English\r\n- Patch notes for the same game version appear together without repeated entries.\r\n- File repair results appear in a dialog.\r\n- GitHub releases show the game and launcher versions in the title.\r\n",
+    "published_at": "2026-12-14T08:50:08Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.6"
+  },
+  {
+    "tag_name": "launcher-v1.1.5",
+    "name": "The Last Teacher Launcher 1.1.5",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49122691937).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49122691937).\r\n\r\n## Português (Brasil)\r\n- A versão do jogo aparece no canto inferior direito.\r\n- Se a busca por atualizações falhar, uma janela orienta você a verificar a conexão com a internet.\r\n- O progresso de instalação, download e reparo é exibido em MB.\r\n\r\n## English\r\n- The game version appears in the lower right corner.\r\n- If the update check fails, a dialog asks you to check your internet connection.\r\n- Installation, download, and repair progress is displayed in MB.\r\n",
+    "published_at": "2026-12-14T08:50:06Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.5"
+  },
+  {
+    "tag_name": "launcher-v1.1.4",
+    "name": "The Last Teacher Launcher 1.1.4",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49121984201).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49121984201).\r\n\r\n## Português (Brasil)\r\n- O rodapé ficou mais limpo quando o jogo está em dia.\r\n- Sem conexão, o launcher indica se você pode jogar ou se precisa de internet para instalar.\r\n\r\n## English\r\n- Simplified the footer when the game is up to date.\r\n- When offline, the launcher tells you whether you can play or need an internet connection to install.\r\n",
+    "published_at": "2026-12-14T08:50:05Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.4"
+  },
+  {
+    "tag_name": "launcher-v1.1.3",
+    "name": "The Last Teacher Launcher 1.1.3",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49121162889).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49121162889).\r\n\r\n## Português (Brasil)\r\n- O botão de manutenção agora se chama Verificar e reparar arquivos.\r\n\r\n## English\r\n- The maintenance button now reads Verify and repair files.\r\n",
+    "published_at": "2026-12-14T08:49:55Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.3"
+  },
+  {
+    "tag_name": "launcher-v1.1.2",
+    "name": "The Last Teacher Launcher 1.1.2",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49118590054).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49118590054).\r\n\r\n## Português (Brasil)\r\n- Quando há uma nova versão do jogo, Atualizar vira a ação principal e Jogar sem atualizar fica ao lado.\r\n- A manutenção manual fica nas configurações e o launcher oferece reparo se o jogo não conseguir abrir.\r\n\r\n## English\r\n- When a new game version is available, Update becomes the primary action and Play without updating sits beside it.\r\n- Manual maintenance is in Settings, and the launcher offers repair if the game cannot open.\r\n",
+    "published_at": "2026-12-14T08:49:52Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.2"
+  },
+  {
+    "tag_name": "launcher-v1.1.1",
+    "name": "The Last Teacher Launcher 1.1.1",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49052425555).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49052425555).\r\n\r\n## Português (Brasil)\r\n- O indicador da versão instalada foi alinhado e a barra principal ficou mais limpa.\r\n\r\n## English\r\n- Aligned the installed version indicator and simplified the main header.\r\n",
+    "published_at": "2026-12-14T08:49:52Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.1"
+  },
+  {
+    "tag_name": "launcher-v1.1.0",
+    "name": "The Last Teacher Launcher 1.1.0",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49051550647).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49051550647).\r\n\r\n## Português (Brasil)\r\n- O jogo e o launcher agora têm versões próprias e abas separadas para suas notas.\r\n- O cabeçalho, as configurações e a escolha antes de jogar foram refeitos com a identidade visual em pixel art.\r\n\r\n## English\r\n- The game and launcher now have their own versions and separate patch notes tabs.\r\n- The header, settings, and update prompt were redesigned to match the game's pixel art.\r\n",
+    "published_at": "2026-12-14T08:49:40Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.1.0"
+  },
+  {
+    "tag_name": "launcher-v1.0.5",
+    "name": "The Last Teacher Launcher 1.0.5",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49049772187).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49049772187).\r\n\r\n## Português (Brasil)\r\n- O instalador passou a exibir a versão do launcher.\r\n- A publicação passou a aguardar a confirmação do rascunho no GitHub.\r\n\r\n## English\r\n- The installer started displaying the launcher version.\r\n- Publishing started waiting for GitHub to confirm the release draft.\r\n",
+    "published_at": "2026-12-14T08:49:41Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.0.5"
+  },
+  {
+    "tag_name": "launcher-v1.0.0",
+    "name": "The Last Teacher Launcher 1.0.0",
+    "body": "[Baixar a versão atual / Download the latest version](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\r\n\r\nVersão histórica recuperada do [artefato original do GitHub Actions](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49048845492).\r\n\r\nHistorical version recovered from the [original GitHub Actions artifact](https://github.com/Caetas123/game-the-last-teacher/actions/runs/49048845492).\r\n\r\n## Português (Brasil)\r\n- Primeiro launcher para Windows com instalação, atualizações incrementais e reparo.\r\n\r\n## English\r\n- First Windows launcher with installation, incremental updates, and file repair.\r\n",
+    "published_at": "2026-12-14T08:49:39Z",
+    "html_url": "https://github.com/Caetas123/launcher-the-last-teacher/releases/tag/launcher-v1.0.0"
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "tag_name": "game-stable-50268735819-68d7def45360",
+    "name": "The Last Teacher | Jogo 1.0.3",
+    "body": "## Português (Brasil)\r\n### Jogo 1.0.3\r\n- No empate, falas mais longas ficam mais tempo na tela. Você pode reiniciar ou voltar à seleção a qualquer momento.\r\n\r\n## English\r\n### Game 1.0.3\r\n- In a draw, longer lines stay on screen for more time. You can restart or return to character selection at any time.\r\n\r\nCommit do jogo / Game commit: 68d7def453609af803dd65d5eba3ee43e4d0d60d\r\n\r\nWindows x64: https://github.com/Caetas123/launcher-the-last-teacher/releases/latest\r\n",
+    "published_at": "2026-12-18T09:51:02Z",
+    "html_url": "https://github.com/Caetas123/game-the-last-teacher/releases/tag/game-stable-50268735819-68d7def45360"
+  },
+  {
+    "tag_name": "game-stable-50217256135-a6539d05beae",
+    "name": "The Last Teacher | Jogo 1.0.2",
+    "body": "## Português (Brasil)\r\n### Jogo 1.0.2\r\n- Carriero ganhou cinco falas de vitória e três de empate na tela de resultado, em português e inglês.\r\n\r\n## English\r\n### Game 1.0.2\r\n- Carriero has five new victory lines and three new draw lines on the results screen, in Portuguese and English.\r\n\r\nCommit do jogo / Game commit: a6539d05beaefba6638fefbb7e756259659569ee\r\n\r\nWindows x64: https://github.com/Caetas123/launcher-the-last-teacher/releases/latest\r\n",
+    "published_at": "2026-12-18T03:36:03Z",
+    "html_url": "https://github.com/Caetas123/game-the-last-teacher/releases/tag/game-stable-50217256135-a6539d05beae"
+  },
+  {
+    "tag_name": "game-stable-49191078055-5092beea92f2",
+    "name": "The Last Teacher | Jogo 1.0.1",
+    "body": "## Português (Brasil)\r\n### Jogo 1.0.1\r\n- Esta publicação mantém a versão do jogo.\r\n\r\n## English\r\n### Game 1.0.1\r\n- This release keeps the existing game version.\r\n\r\nCommit do jogo / Game commit: 5092beea92f2569eee3cbf2f75e6f4bccf6e6fa2\r\n\r\nWindows x64: https://github.com/Caetas123/launcher-the-last-teacher/releases/latest\r\n",
+    "published_at": "2026-12-14T01:24:43Z",
+    "html_url": "https://github.com/Caetas123/game-the-last-teacher/releases/tag/game-stable-49191078055-5092beea92f2"
+  },
+  {
+    "tag_name": "game-stable-3-86f2d6ae520e",
+    "name": "The Last Teacher | Jogo 1.0.0",
+    "body": "## Português (Brasil)\r\n- The Last Teacher chega ao launcher para Windows com instalação, atualização incremental e reparo.\r\n- Lute com Diego, Jamanta, Renata e Carriero em arenas escolares. Jogue contra outra pessoa ou contra a CPU, ou assista ao combate entre dois bots.\r\n\r\n## English\r\n- The Last Teacher comes to the Windows launcher with installation, incremental updates, and file repair.\r\n- Fight as Diego, Jamanta, Renata, or Carriero in school arenas. Play against another person or the CPU, or watch two bots battle.\r\n\r\nCommit do jogo / Game commit: 86f2d6ae520e777465814c873a7e3a87178c9b5f\n\n[Baixar o launcher atual / Download the latest launcher](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest)\n\nTambém inclui os blocos usados pelo Launcher 1.1.15 para reparar instalações antigas do jogo 1.0.0. / This release also includes the blocks used by Launcher 1.1.15 to repair older game 1.0.0 installations.\r\n",
+    "published_at": "2026-12-13T01:10:24Z",
+    "html_url": "https://github.com/Caetas123/game-the-last-teacher/releases/tag/game-stable-3-86f2d6ae520e"
+  }
+]

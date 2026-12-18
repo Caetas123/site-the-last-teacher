@@ -1,0 +1,300 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { decrypt, encrypt, fingerprint, safeEqual, token } from "./crypto";
+import {
+  componentSchema,
+  diagnosticSchema,
+  Mime,
+  reportSchema,
+  sitePatchSchema,
+  statusSchema,
+} from "@/lib/contracts";
+import {
+  admin,
+  db,
+  failure,
+  Fault,
+  login,
+  logout,
+  rate,
+  readJson,
+  readReportId,
+  requestFingerprint,
+  requireOrigin,
+  response,
+} from "./infrastructure";
+import {
+  fixtureAccess,
+  removeFiles,
+  signDownload,
+  signUpload,
+  type StoredFile,
+  validateStored,
+} from "./storage";
+
+const maxStorage = 700_000_000;
+const maxUnverifiedFile = 25_000_000;
+type Report = {
+  id: string;
+  kind: string;
+  component: string;
+  locale: string;
+  status: string;
+  payload: string;
+  created_at: Date;
+  updated_at: Date;
+  proof_hash: string | null;
+};
+
+export async function report(request: Request) {
+  requireOrigin(request);
+  await rate(requestFingerprint(request, "report"), 30, 8);
+  await rate("report-global", 60, 100);
+  const data = await readJson(request, reportSchema);
+  const id = randomUUID(),
+    proof = token();
+  const files = data.files.map((file) => {
+    const fileId = randomUUID();
+    return {
+      id: fileId,
+      object_key: `${id}/${fileId}.${Mime[file.type]}`,
+      media_type: file.type,
+      size_bytes: file.size,
+    };
+  });
+  const ciphertext = encrypt(id, {
+    title: data.title,
+    description: data.description,
+    steps: data.steps,
+    expected: data.expected,
+    version: data.version,
+    contact: data.contact,
+  });
+  await db().begin(async (sql) => {
+    if (files.length) {
+      await sql`select pg_advisory_xact_lock(754191)`;
+      const [row] =
+        await sql`select coalesce(sum(case when ready then size_bytes else ${maxUnverifiedFile}::integer end),0) as total from public.support_files`;
+      if (Number(row.total) + files.length * maxUnverifiedFile > maxStorage)
+        throw new Fault("storage_full", 413);
+    }
+    await sql`insert into public.support_reports(id,kind,component,locale,payload,proof_hash)
+      values (${id},${data.kind},${data.component},${data.locale},${ciphertext},${files.length ? fingerprint(proof) : null})`;
+    for (const file of files)
+      await sql`insert into public.support_files ${sql({ ...file, report_id: id })}`;
+  });
+  try {
+    return response(
+      {
+        id,
+        proof: files.length ? proof : null,
+        uploads: await Promise.all(
+          files.map(async (file) => ({
+            id: file.id,
+            url: await signUpload(file.object_key),
+            type: file.media_type,
+          })),
+        ),
+      },
+      201,
+    );
+  } catch {
+    // The report is already saved. Pending reservations are cleared by daily maintenance.
+    return response({ id, proof: null, uploads: [], warning: "upload_unavailable" }, 201);
+  }
+}
+
+async function finishUpload(request: Request, id: string) {
+  requireOrigin(request);
+  await rate(requestFingerprint(request, "finish"), 30, 24);
+  const { proof } = await readJson(
+    request,
+    z.object({ proof: z.string().regex(/^[\w-]{43}$/) }).strict(),
+    400,
+  );
+  const [row] = await db()<Report[]>`select * from public.support_reports where id = ${id}`;
+  if (
+    !row?.proof_hash ||
+    !safeEqual(row.proof_hash, fingerprint(proof)) ||
+    Date.now() - new Date(row.created_at).getTime() > 2 * 60 * 60 * 1000
+  )
+    throw new Fault("invalid_receipt", 403);
+  const files = await db()<StoredFile[]>`select * from public.support_files where report_id=${id}`;
+  const verified = [];
+  for (const file of files) {
+    if (file.ready || (await validateStored(file))) {
+      await db()`update public.support_files set ready=true where id=${file.id}`;
+      verified.push(file.id);
+    }
+  }
+  if (verified.length === files.length)
+    await db()`update public.support_reports set proof_hash=null where id=${id}`;
+  return response({ id, verified, pending: files.length - verified.length });
+}
+
+async function diagnostic(request: Request) {
+  requireOrigin(request, true);
+  await rate(requestFingerprint(request, "diagnostic"), 15, 10);
+  await rate("diagnostic-global", 60, 150);
+  const { eventId, component, locale, ...diagnostic } = await readJson(
+    request,
+    diagnosticSchema,
+    2000,
+  );
+  const payload = encrypt(eventId, { title: diagnostic.code, diagnostic });
+  await db()`insert into public.support_reports(id,kind,component,locale,payload)
+    values(${eventId},'diagnostic',${component},${locale},${payload}) on conflict(id) do nothing`;
+  return response({ id: eventId }, 201);
+}
+
+async function list(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const status = statusSchema.safeParse(params.get("status"));
+  const component = componentSchema.safeParse(params.get("component"));
+  const offset = Math.min(10000, Math.max(0, Number.parseInt(params.get("offset") ?? "0") || 0));
+  const filterStatus = status.success ? status.data : null,
+    filterComponent = component.success ? component.data : null;
+  const rows = await db()<Report[]>`select * from public.support_reports
+    where (${filterStatus}::text is null or status=${filterStatus}) and (${filterComponent}::text is null or component=${filterComponent})
+    order by created_at desc,id desc limit 41 offset ${offset}`;
+  return response({
+    more: rows.length > 40,
+    rows: rows.slice(0, 40).map((row) => {
+      const { id, kind, component, locale, status, created_at } = row;
+      const { title } = decrypt<{ title: string }>(id, row.payload);
+      return { id, kind, component, locale, status, created_at, detail: { title } };
+    }),
+  });
+}
+function toDto({ id, kind, component, locale, status, created_at, updated_at, payload }: Report) {
+  return {
+    id,
+    kind,
+    component,
+    locale,
+    status,
+    created_at,
+    updated_at,
+    detail: decrypt<Record<string, unknown>>(id, payload),
+  };
+}
+
+async function detail(id: string) {
+  const [row] = await db()<Report[]>`select * from public.support_reports where id=${id}`;
+  if (!row) throw new Fault("not_found", 404);
+  const files = await db()<
+    StoredFile[]
+  >`select id,media_type,size_bytes,ready from public.support_files where report_id=${id} order by created_at`;
+  return response({ report: toDto(row), files });
+}
+
+async function changeStatus(request: Request, actor: string, id: string) {
+  const { status } = await readJson(request, z.object({ status: statusSchema }).strict(), 500);
+  await db().begin(async (sql) => {
+    const [row] =
+      await sql`update public.support_reports set status=${status},updated_at=now() where id=${id} returning id`;
+    if (!row) throw new Fault("not_found", 404);
+    await sql`insert into public.support_audit(actor,action,target) values(${actor},${"status:" + status},${id})`;
+  });
+  return response({ id, status });
+}
+async function getAttachment(id: string, actor: string) {
+  const [file] = await db()<
+    StoredFile[]
+  >`select * from public.support_files where id=${id} and ready=true`;
+  if (!file) throw new Fault("not_found", 404);
+  const url = await signDownload(file.object_key);
+  await db()`insert into public.support_audit(actor,action,target) values(${actor},'attachment_read',${id})`;
+  return new Response(null, {
+    status: 303,
+    headers: { Location: url, "Cache-Control": "private, no-store" },
+  });
+}
+async function deleteReport(id: string, actor: string) {
+  await db().begin(async (sql) => {
+    const [row] = await sql`select id from public.support_reports where id=${id} for update`;
+    if (!row) throw new Fault("not_found", 404);
+    const files = await sql<StoredFile[]>`select * from public.support_files where report_id=${id}`;
+    await removeFiles(files.map((file) => file.object_key));
+    await sql`delete from public.support_reports where id=${id}`;
+    await sql`insert into public.support_audit(actor,action,target) values(${actor},'delete',${id})`;
+  });
+  return response({ id });
+}
+async function publishNote(request: Request, actor: string) {
+  const { version, pt, en } = await readJson(request, sitePatchSchema, 10000);
+  await db().begin(async (sql) => {
+    const [row] = await sql`insert into public.site_patches(version,pt,en)
+      values(${version},${pt},${en}) on conflict do nothing returning version`;
+    if (!row) throw new Fault("version_exists", 409);
+    await sql`insert into public.support_audit(actor,action,target) values(${actor},'site_patch',${version})`;
+  });
+  return response({ version }, 201);
+}
+async function maintain(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !safeEqual(request.headers.get("authorization") ?? "", "Bearer " + secret))
+    throw new Fault("unauthorized", 401);
+  const expired = await db()<
+    StoredFile[]
+  >`select f.* from public.support_files f join public.support_reports r on r.id=f.report_id
+    where (f.ready=false and f.created_at < now()-interval '1 day') or r.created_at < now()-interval '180 days'
+    or (r.status in ('resolved','closed') and r.updated_at < now()-interval '90 days') limit 250`;
+  await removeFiles(expired.map((file) => file.object_key));
+  if (expired.length)
+    await db()`delete from public.support_files where id in ${db()(expired.map((file) => file.id))}`;
+  await db()`delete from public.support_reports r where not exists(select 1 from public.support_files f where f.report_id=r.id)
+    and (r.created_at < now()-interval '180 days' or (r.status in ('resolved','closed') and r.updated_at < now()-interval '90 days'))`;
+  await db()`delete from public.support_audit where happened_at < now()-interval '180 days'`;
+  await db()`delete from public.support_rate where window_start < ${Math.floor(Date.now() / 60000) - 2880}`;
+  return response({ cleaned: expired.length });
+}
+
+export async function handle(request: Request, path: string[]) {
+  try {
+    const action = path.join("/"),
+      verb = request.method;
+    if (action === "support/reports" && verb === "POST") return await report(request);
+    if (action === "support/diagnostics" && verb === "POST") return await diagnostic(request);
+    if (
+      path[0] === "support" &&
+      path[1] === "reports" &&
+      path[3] === "complete" &&
+      path.length === 4 &&
+      verb === "POST"
+    )
+      return await finishUpload(request, readReportId(path[2]));
+    if (action === "maintenance" && verb === "GET") return await maintain(request);
+    if (path[0] === "fixture" && path.length === 2) return await fixtureAccess(request, path[1]);
+    if (action === "admin/login" && verb === "POST") {
+      requireOrigin(request);
+      const { email, password } = await readJson(
+        request,
+        z.object({ email: z.email().max(160), password: z.string().min(1).max(128) }).strict(),
+        2000,
+      );
+      await login(request, email, password);
+      return response({ success: true });
+    }
+    if (path[0] !== "admin") throw new Fault("not_found", 404);
+    if (verb !== "GET") requireOrigin(request);
+    if (action === "admin/logout" && verb === "POST") {
+      await logout();
+      return response({ success: true });
+    }
+    const actor = await admin();
+    if (action === "admin/reports" && verb === "GET") return await list(request);
+    if (path[1] === "reports" && path.length === 3) {
+      const id = readReportId(path[2]);
+      if (verb === "GET") return await detail(id);
+      if (verb === "PATCH") return await changeStatus(request, actor, id);
+      if (verb === "DELETE") return await deleteReport(id, actor);
+    }
+    if (path[1] === "files" && path.length === 3 && verb === "GET")
+      return await getAttachment(readReportId(path[2]), actor);
+    if (action === "admin/patches" && verb === "POST") return await publishNote(request, actor);
+    throw new Fault("not_found", 404);
+  } catch (error) {
+    return failure(error);
+  }
+}

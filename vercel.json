@@ -1,0 +1,5 @@
+{
+  "framework": "nextjs",
+  "regions": ["gru1"],
+  "crons": [{ "path": "/api/maintenance", "schedule": "0 7 * * *" }]
+}
