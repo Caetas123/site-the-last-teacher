@@ -1,21 +1,20 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type Locale } from "@/lib/i18n";
 
 export function LanguageLink({ locale }: { locale: Locale }) {
   const pathname = usePathname();
+  const query = new URLSearchParams(useSearchParams());
+  query.set("language", "1");
   const next = locale === "pt-br" ? "en" : "pt-br";
-  const href = pathname.replace(/^[/](en|pt-br)(?=\/|$)/, "/" + next) + "?language=1";
+  const href = pathname.replace(/^[/](en|pt-br)(?=\/|$)/, "/" + next) + "?" + query.toString();
   return (
     <a
       className="lang-link"
       href={href}
       onClick={({ currentTarget }) => {
         const target = new URL(currentTarget.href);
-        const query = new URLSearchParams(window.location.search);
-        query.set("language", "1");
-        target.search = query.toString();
         target.hash = window.location.hash;
         currentTarget.href = target.href;
       }}

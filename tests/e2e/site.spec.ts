@@ -291,7 +291,9 @@ test("three localized patch histories and immediate site note publication", asyn
   await expect(page.getByRole("heading", { name: /Versão/ }).first()).toBeVisible();
   await page.getByRole("link", { name: "Launcher", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Versão/ }).first()).toBeVisible();
-  await page.getByRole("link", { name: "Read in English" }).click();
+  const english = page.getByRole("link", { name: "Read in English" });
+  await expect(english).toHaveAttribute("href", /product=launcher/);
+  await english.click();
   await expect(page).toHaveURL(/\/en\/changelog\?product=launcher$/);
   await page.getByRole("link", { name: "Ler em português" }).click();
   await expect(page).toHaveURL(/\/pt-br\/changelog\?product=launcher$/);
