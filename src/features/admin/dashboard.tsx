@@ -58,9 +58,14 @@ export function Dashboard({
       setError(
         reason instanceof ClientError && reason.message === "credentials"
           ? t("Confira seu e-mail e senha.", "Check your email and password.")
-          : reason instanceof ClientError && reason.message === "version_exists"
-            ? t("Esta versão já foi publicada.", "This version is already published.")
-            : t("Não foi possível concluir a ação.", "The request could not be completed."),
+          : reason instanceof ClientError && reason.message === "single_session_used"
+            ? t(
+                "A sessão única desta conta já foi usada.",
+                "This account's single session has already been used.",
+              )
+            : reason instanceof ClientError && reason.message === "version_exists"
+              ? t("Esta versão já foi publicada.", "This version is already published.")
+              : t("Não foi possível concluir a ação.", "The request could not be completed."),
       );
     },
     [t],
@@ -192,6 +197,14 @@ export function Dashboard({
         </button>
       </div>
       {feedback}
+      {access.accessMode === "single_session" && (
+        <p className="notice">
+          {t(
+            "Esta conta permite uma sessão. Sair ou atingir o limite de uma hora encerra o acesso.",
+            "This account allows one session. Signing out or reaching the one-hour limit ends access.",
+          )}
+        </p>
+      )}
       {canRead && (
         <section className="panel form-grid">
           <h2>{t("Relatos", "Reports")}</h2>

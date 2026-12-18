@@ -1,7 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { permissionSchema, type Permission } from "@/features/admin/permissions";
+import {
+  accessModeSchema,
+  permissionSchema,
+  type AccessMode,
+  type Permission,
+} from "@/features/admin/permissions";
 import { fingerprint, token } from "./crypto";
 import {
   admin,
@@ -25,6 +30,9 @@ type Collaborator = {
   active: boolean;
   permissions: Permission[];
   pending: boolean;
+  access_mode: AccessMode;
+  single_session_used: boolean;
+  single_session_active: boolean;
 };
 const invitationWindow = "48 hours";
 const emailSchema = z
@@ -58,14 +66,22 @@ export async function collaborators(request: Request) {
     if (request.method === "GET") {
       const rows = await db()<
         Collaborator[]
-      >`select user_id,email,active,permissions,activation_hash is not null as pending
+      >`select user_id,email,active,permissions,activation_hash is not null as pending,access_mode,
+          single_used_at is not null as single_session_used,
+          coalesce(single_session_expires_at>now(),false) as single_session_active
         from public.support_admins where not is_owner order by created_at,user_id`;
       return response({ rows });
     }
     await rate(requestFingerprint(request, "invite"), 30, 12);
-    const { email, permissions } = await readJson(
+    const { email, permissions, accessMode } = await readJson(
       request,
-      z.object({ email: emailSchema, permissions: permissionSchema }).strict(),
+      z
+        .object({
+          email: emailSchema,
+          permissions: permissionSchema,
+          accessMode: accessModeSchema.default("permanent"),
+        })
+        .strict(),
       4000,
     );
     const raw = token();
@@ -87,8 +103,8 @@ export async function collaborators(request: Request) {
     try {
       await db().begin(async (sql) => {
         const [row] =
-          await sql`insert into public.support_admins(user_id,email,permissions,activation_hash,activation_expires)
-          values(${id},${email},${permissions},${invitationHash(raw)},now()+${invitationWindow}::interval)
+          await sql`insert into public.support_admins(user_id,email,permissions,activation_hash,activation_expires,access_mode)
+          values(${id},${email},${permissions},${invitationHash(raw)},now()+${invitationWindow}::interval,${accessMode})
           on conflict do nothing returning user_id`;
         if (!row) throw new Fault("email_exists", 409);
         await sql`insert into public.support_audit(actor,action,target) values(${owner.id},'invite',${id})`;
@@ -129,7 +145,10 @@ export async function updateCollaborator(request: Request, parameter: string) {
     await db().begin(async (sql) => {
       const [row] =
         data.action === "access"
-          ? await sql`update public.support_admins set permissions=${data.permissions},active=${data.active}
+          ? await sql`update public.support_admins
+            set permissions=${data.permissions}, active=${data.active},
+              single_session_fingerprint=case when ${data.active} then single_session_fingerprint end,
+              single_session_expires_at=case when ${data.active} then single_session_expires_at end
             where user_id=${id} and not is_owner returning user_id`
           : await sql`update public.support_admins set activation_hash=${invitationHash(raw!)},activation_expires=now()+${invitationWindow}::interval
             where user_id=${id} and not is_owner and active and activation_hash is not null returning user_id`;
