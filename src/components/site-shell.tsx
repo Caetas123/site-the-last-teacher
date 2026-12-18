@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { project, tr, type Locale } from "@/lib/i18n";
 import { LanguageLink } from "./language-link";
 
@@ -16,7 +17,9 @@ export function SiteHeader({ locale }: { locale: Locale }) {
           <Link href={`/${locale}/changelog`}>{tr(locale, "Atualizações", "Patch notes")}</Link>
           <Link href={`/${locale}/support`}>{tr(locale, "Suporte", "Support")}</Link>
         </nav>
-        <LanguageLink locale={locale} />
+        <Suspense>
+          <LanguageLink locale={locale} />
+        </Suspense>
       </div>
     </header>
   );

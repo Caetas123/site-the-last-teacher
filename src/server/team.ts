@@ -14,10 +14,9 @@ import {
   failure,
   Fault,
   qa,
-  rate,
+  limitRoute,
   readJson,
   readReportId,
-  requestFingerprint,
   requireOrigin,
   response,
   supabase,
@@ -51,8 +50,9 @@ const activationSchema = z
   .strict();
 const invitationHash = (raw: string) => fingerprint("team-invite:" + raw);
 
-export async function currentTeamAccess() {
+export async function currentTeamAccess(request: Request) {
   try {
+    await limitRoute(request, "teamRead");
     return response(teamAccess(await admin()));
   } catch (error) {
     return failure(error);
@@ -62,17 +62,17 @@ export async function currentTeamAccess() {
 export async function collaborators(request: Request) {
   try {
     if (request.method !== "GET") requireOrigin(request);
+    await limitRoute(request, request.method === "GET" ? "teamRead" : "invitations");
     const owner = await admin("owner");
     if (request.method === "GET") {
       const rows = await db()<
         Collaborator[]
       >`select user_id,email,active,permissions,activation_hash is not null as pending,access_mode,
           single_used_at is not null as single_session_used,
-          coalesce(single_session_expires_at>now(),false) as single_session_active
-        from public.support_admins where not is_owner order by created_at,user_id`;
+          exists(select 1 from public.support_sessions s where s.user_id=a.user_id and s.expires_at>now()) as single_session_active
+        from public.support_admins a where not is_owner order by created_at,user_id`;
       return response({ rows });
     }
-    await rate(requestFingerprint(request, "invite"), 30, 12);
     const { email, permissions, accessMode } = await readJson(
       request,
       z
@@ -125,6 +125,7 @@ export async function collaborators(request: Request) {
 export async function updateCollaborator(request: Request, parameter: string) {
   try {
     requireOrigin(request);
+    await limitRoute(request, "teamWrite");
     const owner = await admin("owner");
     const id = readReportId(parameter);
     const data = await readJson(
@@ -153,6 +154,8 @@ export async function updateCollaborator(request: Request, parameter: string) {
           : await sql`update public.support_admins set activation_hash=${invitationHash(raw!)},activation_expires=now()+${invitationWindow}::interval
             where user_id=${id} and not is_owner and active and activation_hash is not null returning user_id`;
       if (!row) throw new Fault("not_found", 404);
+      if (data.action === "access" && !data.active)
+        await sql`delete from public.support_sessions where user_id=${id}`;
       await sql`insert into public.support_audit(actor,action,target) values(${owner.id},${"collaborator:" + data.action},${id})`;
     });
     return response(raw ? { invite: raw, id } : { id });
@@ -164,7 +167,7 @@ export async function updateCollaborator(request: Request, parameter: string) {
 export async function activateCollaborator(request: Request) {
   try {
     requireOrigin(request);
-    await rate(requestFingerprint(request, "activate"), 30, 10);
+    await limitRoute(request, "activation");
     const { invite, password } = await readJson(request, activationSchema, 2000);
     await db().begin(async (sql) => {
       const [account] = await sql<Array<{ user_id: string }>>`

@@ -1,0 +1,12 @@
+# Prompt de auditoria técnica e de segurança
+
+Atue como mantenedor do The Last Teacher. Audite o site público, seu banco e armazenamento, o painel da equipe, a publicação manual da Vercel e os contratos do jogo e do launcher que enviam diagnósticos. Preserve o fluxo bilíngue, as permissões existentes e o acesso do proprietário. Faça as correções, adicione verificações para regressões relevantes e publique pela sequência Developer, main e Vercel manual. Registre o que foi comprovado, em qual ambiente e o que depende de infraestrutura ou testes adicionais.
+
+1. Inventarie rotas, papéis, fronteiras de confiança, dados coletados, integrações, dependências e configuração de CI. Identifique qual componente valida, grava, lê e compartilha cada tipo de dado.
+2. Revise autenticação e enumeração de contas. Faça o login devolver uma resposta de credenciais genérica para falhas de autenticação. Confira tentativas repetidas, diferenças observáveis, sessões copiadas, saída, expiração, suspensão, permissões, convites e concorrência de contas de uso único.
+3. Defina limites por operação, endereço pseudonimizado e identidade quando aplicável. Use contadores compartilhados entre réplicas. Teste bloqueio, intervalo de espera, isolamento entre operações e limites de corpo, anexos e paginação. Execute sequências de carga no ambiente isolado e use verificação contida em produção.
+4. Revise origem, cookies, cabeçalhos, políticas do banco, escopo dos usuários anônimos, assinatura e retenção dos anexos, criptografia, gestão de segredos, mensagens de erro e logs. Confira quais domínios o navegador pode acessar. Verifique a página de privacidade contra o comportamento real.
+5. Revise confiabilidade, desempenho e manutenção. Confira build, tipos, lint, formatação, dependências, responsividade, idiomas, seletor, notas publicadas, links de download, scripts e fluxos de falha. Inspecione o contrato de diagnósticos e a verificação de artefatos dos clientes nativos.
+6. Use contas de teste e dados sintéticos controlados. Execute testes unitários e E2E, confirme que as proteções falham de maneira segura, teste os fluxos críticos em produção e remova os dados de teste. Preserve branches estáveis, remova a branch temporária mesclada e mantenha o GitHub desconectado da Vercel.
+
+Registre correções por prioridade, testes reproduzíveis e riscos residuais. Trate a aprovação como resultado da cobertura e dos critérios verificados.

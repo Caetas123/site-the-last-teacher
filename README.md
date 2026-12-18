@@ -33,6 +33,8 @@ npm run dev
 
 `npm run verify` checks Prettier, ESLint, TypeScript, unit tests, the production build and Playwright E2E. The suite starts that production build against an isolated PGlite database with PostgreSQL semantics and test-only private storage and authentication. Production provider validation is separate. See [architecture and operations](docs/ARCHITECTURE.md).
 
+[Prompt da auditoria / Audit prompt](docs/PROMPT-AUDITORIA.md) · [Relatório de segurança / Security audit](docs/AUDITORIA-SEGURANCA.md)
+
 O trailer, o logotipo e os sprites são os arquivos do projeto The Last Teacher. A fonte Press Start 2P acompanha sua [licença OFL](public/media/OFL.txt).
 
 The trailer, logo and sprites are The Last Teacher project assets. Press Start 2P includes its [OFL license](public/media/OFL.txt).
