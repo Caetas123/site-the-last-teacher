@@ -48,7 +48,7 @@ Report reading includes the ability to download attachments. Triage and deletion
 
 When inviting collaborators, choose a permanent or single-use account. Both activate once through their invitation. A permanent account can sign in again. A single-use account claims its only permitted sign-in atomically in PostgreSQL. Its session lasts up to one hour and ends on sign-out, expiry or suspension. The server stores a keyed fingerprint of that session and verifies it on authorized requests. Existing accounts default to permanent.
 
-To check the HTTPS production stack, set `TLT_OWNER_CREDENTIAL` to the private credential file and load the production environment from secure storage, then run `node scripts/smoke-production.mjs`. The script uploads a PNG and a video over 4.5 MB through the public form, compares downloaded file hashes, tests invitation activation and live permission changes, and removes the synthetic records.
+To check the HTTPS production stack, set `TLT_OWNER_CREDENTIAL` to the private credential file and load the production environment from secure storage, then run `node scripts/smoke-production.mjs`. The script uploads a PNG and a video over 4.5 MB through the public form, compares downloaded file hashes, tests invitation activation and live permission changes, and removes the synthetic records. The isolated E2E suite compares invalid credentials for registered and unknown addresses. The production smoke test checks the generic error with a malformed address, which the site rejects before contacting Supabase Auth.
 
 ## Patch notes
 
