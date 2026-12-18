@@ -115,6 +115,29 @@ test("shows return links, centers the privacy text and opens GitHub in a new tab
   await expect(page).toHaveURL(/\/pt-br$/);
 });
 
+test("styles the open support dropdown and preserves native keyboard selection", async ({
+  page,
+}) => {
+  await page.goto("/pt-br/support");
+  const product = page.getByRole("combobox", { name: "Produto", exact: true });
+  await product.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(() => product.evaluate((select) => select.matches(":open"))).toBe(true);
+  await expect
+    .poll(() =>
+      product.evaluate((select) => getComputedStyle(select, "::picker(select)").backgroundColor),
+    )
+    .toBe("rgb(13, 22, 37)");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(product).toHaveValue("launcher");
+  await product.click();
+  await expect.poll(() => product.evaluate((select) => select.matches(":open"))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => product.evaluate((select) => select.matches(":open"))).toBe(false);
+  await expect(product).toBeFocused();
+});
+
 test("accepts an English suggestion without contact details or attachments", async ({ page }) => {
   await page.goto("/en/support");
   await page.getByLabel("Report type").selectOption("suggestion");
