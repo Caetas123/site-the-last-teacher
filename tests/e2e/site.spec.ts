@@ -168,6 +168,74 @@ test("styles the open support dropdown and preserves native keyboard selection",
   await expect(product).toBeFocused();
 });
 
+test("localizes attachment selection and keeps the report draft when opening privacy", async ({
+  page,
+  context,
+}) => {
+  for (const { locale, width, choose, empty, single, pair, privacy, title, send, required } of [
+    {
+      locale: "pt-br",
+      width: 390,
+      choose: "Selecionar arquivos",
+      empty: "Nenhum arquivo selecionado",
+      single: "1 arquivo selecionado",
+      pair: "2 arquivos selecionados",
+      privacy: "política de privacidade",
+      title: "Título do relato",
+      send: "Enviar relato",
+      required: "Preencha este campo.",
+    },
+    {
+      locale: "en",
+      width: 1440,
+      choose: "Choose files",
+      empty: "No files selected",
+      single: "1 file selected",
+      pair: "2 files selected",
+      privacy: "privacy policy",
+      title: "Report title",
+      send: "Send report",
+      required: "Fill in this field.",
+    },
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${locale}/support`);
+    const attachments = page.locator(".report-attachments");
+    const status = attachments.getByRole("status");
+    await expect(status).toHaveText(empty);
+    await page.getByRole("button", { name: send }).click();
+    const reportTitle = page.getByLabel(title);
+    await expect(reportTitle).toBeFocused();
+    await expect(reportTitle).toHaveJSProperty("validationMessage", required);
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      attachments.getByText(choose, { exact: true }).click(),
+    ]);
+    const png = {
+      name: "arena.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("89504e47", "hex"),
+    };
+    await chooser.setFiles(png);
+    await expect(status).toHaveText(single);
+    await chooser.setFiles([png, { ...png, name: "round.png" }]);
+    await expect(status).toHaveText(pair);
+    await reportTitle.fill("QA attachment draft");
+    await expect(reportTitle).toHaveJSProperty("validationMessage", "");
+    const [policy] = await Promise.all([
+      context.waitForEvent("page"),
+      page.getByRole("link", { name: privacy }).click(),
+    ]);
+    await expect(policy).toHaveURL(new RegExp(`/${locale}/privacy$`));
+    await policy.close();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/support$`));
+    await expect(page.getByLabel(title)).toHaveValue("QA attachment draft");
+    await expect(status).toHaveText(pair);
+    await chooser.setFiles([]);
+    await expect(status).toHaveText(empty);
+  }
+});
+
 test("accepts an English suggestion without contact details or attachments", async ({ page }) => {
   await page.goto("/en/support");
   await page.getByLabel("Report type").selectOption("suggestion");
