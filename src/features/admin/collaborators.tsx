@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { tr, type Locale } from "@/lib/i18n";
 import { ClientError, jsonRequest } from "@/features/support/client";
-import { normalizePermissions, permissions, permissionText, type Permission } from "./permissions";
+import {
+  accessModeText,
+  normalizePermissions,
+  permissions,
+  permissionText,
+  type AccessMode,
+  type Permission,
+} from "./permissions";
 
 type Member = {
   user_id: string;
@@ -11,6 +18,9 @@ type Member = {
   active: boolean;
   pending: boolean;
   permissions: Permission[];
+  access_mode: AccessMode;
+  single_session_used: boolean;
+  single_session_active: boolean;
 };
 type Invitation = { invite: string };
 
@@ -85,6 +95,7 @@ export function Collaborators({ locale }: { locale: Locale }) {
       showInvite(
         await jsonRequest<Invitation>("/api/admin/collaborators", "POST", {
           email: data.get("email"),
+          accessMode: data.get("accessMode"),
           permissions: permissionValues(data),
         }),
       );
@@ -102,6 +113,19 @@ export function Collaborators({ locale }: { locale: Locale }) {
             {t("E-mail do colaborador", "Collaborator email")}
             <input name="email" type="email" required maxLength={160} />
           </label>
+          <label>
+            {t("Tipo de conta", "Account type")}
+            <select name="accessMode" defaultValue="permanent" aria-describedby="account-mode-help">
+              <option value="permanent">{accessModeText(locale, "permanent")}</option>
+              <option value="single_session">{accessModeText(locale, "single_session")}</option>
+            </select>
+          </label>
+          <small id="account-mode-help">
+            {t(
+              "A conta de uso único permite uma sessão de até uma hora. Ao sair ou expirar, o acesso termina.",
+              "A single-use account permits one session of up to one hour. Signing out or expiry ends access.",
+            )}
+          </small>
           <PermissionFields locale={locale} selected={["reports_read"]} />
           <div>
             <button className="button primary" disabled={busy}>
@@ -161,12 +185,19 @@ export function Collaborators({ locale }: { locale: Locale }) {
             }}
           >
             <strong>{member.email}</strong>
+            <small>{accessModeText(locale, member.access_mode)}</small>
             <small>
               {!member.active
                 ? t("Suspenso", "Suspended")
                 : member.pending
                   ? t("Convite pendente", "Invitation pending")
-                  : t("Ativo", "Active")}
+                  : member.access_mode === "permanent"
+                    ? t("Ativo", "Active")
+                    : member.single_session_active
+                      ? t("Sessão em andamento", "Session in progress")
+                      : member.single_session_used
+                        ? t("Acesso utilizado", "Access used")
+                        : t("Aguardando primeiro acesso", "Waiting for first sign-in")}
             </small>
             <PermissionFields locale={locale} selected={member.permissions} />
             <label>

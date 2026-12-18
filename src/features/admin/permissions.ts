@@ -8,7 +8,14 @@ export const permissions = [
   "patches_publish",
 ] as const;
 export type Permission = (typeof permissions)[number];
-export type TeamAccess = { isOwner: boolean; permissions: Permission[] };
+export const accessModeSchema = z.enum(["permanent", "single_session"]);
+export type AccessMode = z.infer<typeof accessModeSchema>;
+export type TeamAccess = { isOwner: boolean; permissions: Permission[]; accessMode: AccessMode };
+export function accessModeText(locale: Locale, mode: AccessMode) {
+  return mode === "single_session"
+    ? tr(locale, "Conta de uso único", "Single-use account")
+    : tr(locale, "Conta permanente", "Permanent account");
+}
 export const normalizePermissions = (entries: Permission[]) =>
   permissions.filter(
     (permission) =>

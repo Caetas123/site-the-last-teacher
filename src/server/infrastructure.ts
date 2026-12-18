@@ -5,7 +5,12 @@ import { fingerprint, safeEqual } from "./crypto";
 import { isIP } from "node:net";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { allows, type Permission, type TeamAccess } from "@/features/admin/permissions";
+import {
+  allows,
+  type AccessMode,
+  type Permission,
+  type TeamAccess,
+} from "@/features/admin/permissions";
 
 export class Fault extends Error {
   constructor(
@@ -120,6 +125,7 @@ export async function rate(bucket: string, minutes: number, maximum: number) {
 
 const session = "tlt_support";
 const qaAdmin = "6b5b55a4-9b4c-4420-a799-cc0bf7520001";
+const singleSessionFingerprint = (access: string) => fingerprint("single-use-session:" + access);
 export async function login(request: Request, email: string, password: string) {
   await rate(requestFingerprint(request, "login"), 15, 12);
   await rate(fingerprint("account:" + email.toLowerCase()), 15, 20);
@@ -151,7 +157,20 @@ export async function login(request: Request, email: string, password: string) {
     access = result.data.session.access_token;
     expires = Math.min(result.data.session.expires_in ?? 3600, 3600);
   }
-  if (!(await staff(id))) throw new Fault("credentials", 401);
+  const member = await staff(id);
+  if (!member) throw new Fault("credentials", 401);
+  if (member.access_mode === "single_session") {
+    await db().begin(async (sql) => {
+      const [claimed] = await sql`update public.support_admins
+        set single_used_at=now(), single_session_fingerprint=${singleSessionFingerprint(access)},
+          single_session_expires_at=now()+make_interval(secs => ${expires}::double precision)
+        where user_id=${id} and active and activation_hash is null
+          and access_mode='single_session' and single_used_at is null
+        returning user_id`;
+      if (!claimed) throw new Fault("single_session_used", 401);
+      await sql`insert into public.support_audit(actor,action,target) values(${id},'single_session_used',${id})`;
+    });
+  }
   const jar = await cookies();
   jar.set(session, access, {
     httpOnly: true,
@@ -163,11 +182,20 @@ export async function login(request: Request, email: string, password: string) {
 }
 
 async function staff(id: string) {
-  const [row] = await db()<Array<{ is_owner: boolean; permissions: Permission[] }>>`
-    select is_owner,permissions from public.support_admins
+  const [row] = await db()<
+    Array<{
+      is_owner: boolean;
+      permissions: Permission[];
+      access_mode: AccessMode;
+      live_single_session: string | null;
+    }>
+  >`
+    select is_owner,permissions,access_mode,
+      case when single_session_expires_at>now() then single_session_fingerprint end as live_single_session
+    from public.support_admins
     where user_id=${id} and active and activation_hash is null
   `;
-  return row ? { id, isOwner: row.is_owner, permissions: row.permissions } : null;
+  return row;
 }
 export async function admin(permission?: Permission | "owner") {
   const value = (await cookies()).get(session)?.value;
@@ -188,9 +216,22 @@ export async function admin(permission?: Permission | "owner") {
     if (result.error || !result.data.user) throw new Fault("unauthorized", 401);
     id = result.data.user.id;
   }
-  const access = await staff(id);
+  const member = await staff(id);
+  if (!member) throw new Fault("forbidden", 403);
   if (
-    !access ||
+    member.access_mode === "single_session" &&
+    (!member.live_single_session ||
+      !safeEqual(member.live_single_session, singleSessionFingerprint(value)))
+  ) {
+    throw new Fault("unauthorized", 401);
+  }
+  const access = {
+    id,
+    isOwner: member.is_owner,
+    permissions: member.permissions,
+    accessMode: member.access_mode,
+  };
+  if (
     (permission === "owner" && !access.isOwner) ||
     (permission && permission !== "owner" && !allows(access, permission))
   )
@@ -198,10 +239,23 @@ export async function admin(permission?: Permission | "owner") {
   return access;
 }
 export function teamAccess(access: TeamAccess): TeamAccess {
-  return { isOwner: access.isOwner, permissions: access.permissions };
+  return {
+    isOwner: access.isOwner,
+    permissions: access.permissions,
+    accessMode: access.accessMode,
+  };
 }
 export async function logout() {
-  (await cookies()).delete(session);
+  const jar = await cookies();
+  const access = jar.get(session)?.value;
+  try {
+    if (access) {
+      await db()`update public.support_admins set single_session_fingerprint=null,single_session_expires_at=null
+        where single_session_fingerprint=${singleSessionFingerprint(access)}`;
+    }
+  } finally {
+    jar.delete(session);
+  }
 }
 export const readReportId = (id: string) => {
   const parsed = z.uuid().safeParse(id);

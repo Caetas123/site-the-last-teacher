@@ -35,7 +35,7 @@ const title = "QA attachment and team access " + time;
 const collaboratorEmail = "tlt-production-qa-" + time + "@example.com";
 const collaboratorPassword = randomUUID() + randomUUID().slice(0, 16);
 let reportId;
-let collaboratorId;
+const createdAccounts = new Map();
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function login(page, email, password) {
@@ -44,6 +44,28 @@ async function login(page, email, password) {
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("heading", { name: "Reports" }).waitFor();
+}
+
+async function inviteCollaborator(email, mode, page, password) {
+  await team.getByLabel("Collaborator email").fill(email);
+  await team.getByLabel("Account type").selectOption(mode);
+  const createInvitation = team.waitForResponse(
+    (reply) =>
+      new URL(reply.url()).pathname === "/api/admin/collaborators" &&
+      reply.request().method() === "POST",
+  );
+  await team.getByRole("button", { name: "Create invitation" }).click();
+  const result = await createInvitation;
+  assert.equal(result.status(), 201);
+  const { id } = await result.json();
+  createdAccounts.set(id, email);
+  const invitation = await team.getByLabel("Invitation link").inputValue();
+  await page.goto(invitation);
+  await page.getByLabel("Choose your password").fill(password);
+  await page.getByLabel("Confirm password").fill(password);
+  await page.getByRole("button", { name: "Activate access" }).click();
+  await page.getByRole("link", { name: "Open team access" }).waitFor();
+  return { id, invitation };
 }
 
 try {
@@ -97,22 +119,12 @@ try {
   );
 
   await team.getByText("Collaborators", { exact: true }).click();
-  await team.getByLabel("Collaborator email").fill(collaboratorEmail);
-  const createInvitation = team.waitForResponse(
-    (reply) =>
-      new URL(reply.url()).pathname === "/api/admin/collaborators" &&
-      reply.request().method() === "POST",
+  const { id: collaboratorId, invitation } = await inviteCollaborator(
+    collaboratorEmail,
+    "permanent",
+    contributor,
+    collaboratorPassword,
   );
-  await team.getByRole("button", { name: "Create invitation" }).click();
-  const invitationResult = await createInvitation;
-  assert.equal(invitationResult.status(), 201);
-  collaboratorId = (await invitationResult.json()).id;
-  const invitation = await team.getByLabel("Invitation link").inputValue();
-  await contributor.goto(invitation);
-  await contributor.getByLabel("Choose your password").fill(collaboratorPassword);
-  await contributor.getByLabel("Confirm password").fill(collaboratorPassword);
-  await contributor.getByRole("button", { name: "Activate access" }).click();
-  await contributor.getByRole("link", { name: "Open team access" }).waitFor();
   const replay = await contributor.request.post("/api/admin/activate", {
     headers: write,
     data: { invite: new URL(invitation).hash.slice(1), password: collaboratorPassword },
@@ -152,12 +164,58 @@ try {
     ).status(),
     200,
   );
+  await contributor.getByRole("button", { name: "Sign out" }).click();
+  await contributor.getByRole("button", { name: "Sign in" }).waitFor();
+  await login(contributor, collaboratorEmail, collaboratorPassword);
   await member.getByLabel("Active access").uncheck();
   await member.getByRole("button", { name: "Save permissions" }).click();
   await member.getByText("Suspended", { exact: true }).waitFor();
   assert.equal((await contributor.request.get("/api/admin/reports")).status(), 403);
   console.log(
-    "Production: invitation worked once, permissions were enforced and changed live, suspension revoked an active session.",
+    "Production: a permanent account could sign in again. Its invitation worked once, permissions changed live and suspension revoked access.",
+  );
+
+  const singleEmail = "tlt-production-qa-single-" + time + "@example.com";
+  const singlePassword = randomUUID() + randomUUID().slice(0, 16);
+  const singleFirst = await browser.newPage({ baseURL: origin });
+  const singleSecond = await browser.newPage({ baseURL: origin });
+  const { id: singleId } = await inviteCollaborator(
+    singleEmail,
+    "single_session",
+    singleFirst,
+    singlePassword,
+  );
+  const attempts = [singleFirst, singleSecond];
+  const responses = await Promise.all(
+    attempts.map((page) =>
+      page.request.post("/api/admin/login", {
+        headers: write,
+        data: { email: singleEmail, password: singlePassword },
+      }),
+    ),
+  );
+  assert.deepEqual(responses.map((result) => result.status()).sort(), [200, 401]);
+  const accepted = attempts[responses.findIndex((result) => result.ok())];
+  assert.equal(
+    (await (await accepted.request.get("/api/admin/me")).json()).accessMode,
+    "single_session",
+  );
+  assert.equal((await accepted.request.get("/api/admin/reports")).status(), 200);
+  const [expiry] =
+    await sql`select extract(epoch from single_session_expires_at-single_used_at) as seconds
+    from public.support_admins where user_id=${singleId}`;
+  assert.ok(Number(expiry.seconds) > 0 && Number(expiry.seconds) <= 3600);
+  await sql`update public.support_admins set single_session_expires_at=now()-interval '1 second'
+    where user_id=${singleId} and lower(email)=${singleEmail}`;
+  assert.equal((await accepted.request.get("/api/admin/reports")).status(), 401);
+  const retry = await accepted.request.post("/api/admin/login", {
+    headers: write,
+    data: { email: singleEmail, password: singlePassword },
+  });
+  assert.equal(retry.status(), 401);
+  assert.equal((await retry.json()).error, "single_session_used");
+  console.log(
+    "Production: competing logins created exactly one session, and the exhausted account could not return after expiry.",
   );
 } finally {
   if (reportId) {
@@ -166,9 +224,9 @@ try {
     const deleted = await team.request.delete("/api/admin/reports/" + reportId, { headers: write });
     assert.ok(deleted.ok(), "Production synthetic report cleanup");
   }
-  if (collaboratorId) {
-    await sql`delete from public.support_admins where user_id=${collaboratorId} and email=${collaboratorEmail} and not is_owner`;
-    const result = await auth.deleteUser(collaboratorId);
+  for (const [id, email] of createdAccounts) {
+    await sql`delete from public.support_admins where user_id=${id} and email=${email} and not is_owner`;
+    const result = await auth.deleteUser(id);
     assert.equal(result.error, null);
   }
   await sql.end();
