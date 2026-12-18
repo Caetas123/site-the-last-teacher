@@ -54,6 +54,30 @@ test("regional redirects, preference, official download and mobile presentation"
   expect(duration).toBeGreaterThan(10);
 });
 
+test("centers team sign-in between the header and footer on desktop and mobile", async ({
+  page,
+}) => {
+  for (const { locale, heading, viewport } of [
+    { locale: "pt-br", heading: "Área da equipe", viewport: { width: 1440, height: 900 } },
+    { locale: "en", heading: "Team access", viewport: { width: 390, height: 844 } },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/${locale}/admin`);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    const form = page.locator("main form");
+    await expect(form).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const [main, group, card, footer] = await Promise.all(
+      ["main", ".team-access", "main form", "footer"].map((selector) =>
+        page.locator(selector).boundingBox(),
+      ),
+    );
+    expect(Math.abs(card!.x + card!.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(Math.abs(group!.y + group!.height / 2 - (main!.y + main!.height / 2))).toBeLessThan(2);
+    expect(footer!.y + footer!.height).toBeCloseTo(viewport.height, 0);
+  }
+});
+
 test("accepts an English suggestion without contact details or attachments", async ({ page }) => {
   await page.goto("/en/support");
   await page.getByLabel("Report type").selectOption("suggestion");
