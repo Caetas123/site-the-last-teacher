@@ -10,7 +10,7 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   return (
-    <div className="wrap inner">
+    <div className="wrap inner team-access">
       <h1>{tr(locale, "Área da equipe", "Team access")}</h1>
       <Dashboard locale={locale} available={supportAvailable()} />
     </div>
