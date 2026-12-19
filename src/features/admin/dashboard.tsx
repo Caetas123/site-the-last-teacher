@@ -20,6 +20,7 @@ type Entry = { report: Report; files: FileEntry[] };
 export function Dashboard({ locale, available }: { locale: Locale; available: boolean }) {
   const [access, setAccess] = useState<TeamAccess | null>(null);
   const [loadingAccess, setLoadingAccess] = useState(available);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const canRead = allows(access, "reports_read");
   const canTriage = allows(access, "reports_triage");
   const canDelete = allows(access, "reports_delete");
@@ -108,6 +109,7 @@ export function Dashboard({ locale, available }: { locale: Locale; available: bo
   function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = Object.fromEntries(new FormData(event.currentTarget));
+    setPasswordVisible(false);
     void run(async () => {
       await jsonRequest("/api/admin/login", "POST", body);
       setAccess(await jsonRequest<TeamAccess>("/api/admin/me"));
@@ -164,16 +166,47 @@ export function Dashboard({ locale, available }: { locale: Locale; available: bo
           E-mail
           <input type="email" name="email" autoComplete="username" required maxLength={160} />
         </label>
-        <label>
-          {t("Senha", "Password")}
-          <input
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            maxLength={128}
-          />
-        </label>
+        <div className="password-field">
+          <label htmlFor="admin-password">{t("Senha", "Password")}</label>
+          <div className="password-input">
+            <input
+              id="admin-password"
+              type={passwordVisible ? "text" : "password"}
+              name="password"
+              autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              maxLength={128}
+            />
+            <button
+              type="button"
+              aria-controls="admin-password"
+              aria-label={
+                passwordVisible
+                  ? t("Ocultar senha", "Hide password")
+                  : t("Mostrar senha", "Show password")
+              }
+              onClick={() => setPasswordVisible(!passwordVisible)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="2.5" />
+                {passwordVisible && <path d="m3 3 18 18" />}
+              </svg>
+            </button>
+          </div>
+        </div>
         {feedback}
         <button className="button primary" disabled={busy || !available}>
           {t("Entrar", "Sign in")}
