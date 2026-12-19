@@ -649,6 +649,37 @@ main:has(> .team-access > .team-entry) {
 .team-entry > button {
   justify-self: center;
 }
+.password-field {
+  display: grid;
+  gap: 0.4rem;
+}
+.password-input {
+  position: relative;
+}
+.password-input input {
+  padding-inline-end: 3.25rem;
+}
+.password-input input::-ms-reveal {
+  display: none;
+}
+.password-input button {
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border: 0;
+  color: var(--soft);
+  background: transparent;
+}
+.password-input button:hover {
+  color: var(--cyan);
+  background: var(--panel);
+}
+.password-input button:focus-visible {
+  outline-offset: -3px;
+}
 @media (max-width: 780px) {
   .hero-layout {
     grid-template-columns: 1fr;
@@ -687,6 +718,7 @@ main:has(> .team-access > .team-entry) {
   .nav nav {
     order: 3;
     width: 100%;
+    justify-content: center;
     padding-block: 0.15rem 0.45rem;
     font-size: 0.88rem;
     gap: 1rem;

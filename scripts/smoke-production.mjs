@@ -43,7 +43,7 @@ const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function login(page, email, password) {
   await page.goto("/en/admin");
   await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("heading", { name: "Reports" }).waitFor();
 }
