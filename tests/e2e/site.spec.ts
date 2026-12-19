@@ -5,7 +5,7 @@ const origin = "http://127.0.0.1:3090";
 async function signIn(page: Page) {
   await page.goto("/en/admin");
   await page.getByLabel("E-mail").fill("qa@example.test");
-  await page.getByLabel("Password").fill("test-credential-for-local-qa");
+  await page.getByLabel("Password", { exact: true }).fill("test-credential-for-local-qa");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible();
 }
@@ -29,6 +29,10 @@ test("regional redirects, preference, official download and mobile presentation"
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/pt-br");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  const navigation = page.getByRole("navigation", { name: "Navegação principal" });
+  const gameLink = await navigation.getByRole("link", { name: "O jogo" }).boundingBox();
+  const supportLink = await navigation.getByRole("link", { name: "Suporte" }).boundingBox();
+  expect((gameLink!.x + supportLink!.x + supportLink!.width) / 2).toBeCloseTo(195, 0);
   await expect(page.getByRole("link", { name: "Baixar launcher" })).toHaveAttribute(
     "href",
     /\/releases\/latest\/download\/TheLastTeacher-Setup-win-x64\.exe$/,
@@ -84,6 +88,27 @@ test("centers team sign-in between the header and footer on desktop and mobile",
     expect(Math.abs(card!.x + card!.width / 2 - viewport.width / 2)).toBeLessThan(2);
     expect(Math.abs(group!.y + group!.height / 2 - (main!.y + main!.height / 2))).toBeLessThan(2);
     expect(footer!.y + footer!.height).toBeCloseTo(viewport.height, 0);
+  }
+});
+
+test("masks the login password by default and lets the user toggle visibility", async ({
+  page,
+}) => {
+  for (const [locale, width, label, show, hide] of [
+    ["pt-br", 390, "Senha", "Mostrar senha", "Ocultar senha"],
+    ["en", 1440, "Password", "Show password", "Hide password"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/${locale}/admin`);
+    const password = page.getByLabel(label, { exact: true });
+    await expect(password).toHaveAttribute("type", "password");
+    await password.fill("synthetic-test-value");
+    await page.getByRole("button", { name: show }).click();
+    await expect(password).toHaveAttribute("type", "text");
+    await expect(password).toHaveValue("synthetic-test-value");
+    await page.getByRole("button", { name: hide }).press("Space");
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(password).toHaveValue("synthetic-test-value");
   }
 });
 
@@ -282,7 +307,7 @@ test("a permanent collaborator can return and loses access on suspension", async
   expect(replay.status()).toBe(400);
   await collaborator.getByRole("link", { name: "Open team access" }).click();
   await collaborator.getByLabel("E-mail").fill(email);
-  await collaborator.getByLabel("Password").fill(password);
+  await collaborator.getByLabel("Password", { exact: true }).fill(password);
   await collaborator.getByRole("button", { name: "Sign in" }).click();
   await expect(collaborator.getByRole("heading", { name: "Reports" })).toBeVisible();
   await expect(collaborator.getByText("Collaborators", { exact: true })).toHaveCount(0);
@@ -416,7 +441,7 @@ test("login failures look the same and abuse receives a retry interval", async (
   expect(policy).toMatch(/script-src[^;]+'nonce-/);
   expect(policy?.match(/script-src [^;]+/)?.[0]).not.toContain("'unsafe-inline'");
   await page.getByLabel("E-mail").fill("inválido");
-  await page.getByLabel("Senha").fill("senha de teste");
+  await page.getByLabel("Senha", { exact: true }).fill("senha de teste");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Credenciais inválidas." })).toHaveText(
     "Credenciais inválidas.",
