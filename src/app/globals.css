@@ -285,11 +285,32 @@ p {
   font-size: 0.86rem;
   margin: 0;
 }
-.trailer video {
+.trailer video,
+.trailer-preview {
   width: 100%;
   aspect-ratio: 16/9;
   background: #070d14;
   border: 2px solid var(--line);
+}
+.trailer-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.trailer-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.78;
+}
+.trailer-preview .button {
+  z-index: 1;
+}
+.trailer-preview:hover img {
+  opacity: 0.93;
 }
 .link-cards {
   display: grid;
