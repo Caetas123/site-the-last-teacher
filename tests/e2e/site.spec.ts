@@ -55,6 +55,24 @@ test("regional redirects, preference, official download and mobile presentation"
   await expect(page).toHaveURL(/\/en$/);
 });
 
+test("Tab starts on the site logo and moves to the main navigation in both languages", async ({
+  page,
+}) => {
+  for (const [locale, gameLink] of [
+    ["pt-br", "O jogo"],
+    ["en", "The game"],
+  ]) {
+    await page.goto(`/${locale}`);
+    const header = page.getByRole("banner");
+    await expect(page.getByRole("main")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Ir ao conteúdo|Skip to content/ })).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    await expect(header.getByRole("link", { name: "The Last Teacher" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(header.getByRole("link", { name: gameLink, exact: true })).toBeFocused();
+  }
+});
+
 for (const { width, source, locale, button } of [
   {
     width: 390,
