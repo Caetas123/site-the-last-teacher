@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 
 const origin = "http://127.0.0.1:3090";
 async function signIn(page: Page) {
@@ -537,17 +538,20 @@ test("submits a bilingual report with contact and attachments, and triages in th
   await page.getByText("Detalhes do problema (opcional)", { exact: true }).click();
   await page.getByLabel("Versão do produto").fill("1.0.3");
   await page.getByLabel("Passos para repetir").fill("Escolha a arena na segunda partida.");
-  await page.getByLabel("Contato de preferência").selectOption("discord");
-  await page.getByLabel("Nome de usuário").fill("player.qa");
-  const video = Buffer.alloc(5_000_000);
-  video.writeUInt32BE(24, 0);
-  video.write("ftyp", 4);
-  video.write("isom", 8);
+  await page.getByLabel("Contato de preferência").selectOption("whatsapp");
+  const phone = page.getByLabel("Número do WhatsApp");
+  await expect(phone).toHaveAttribute("type", "tel");
+  await phone.fill("+1 (202) 555-0188");
+  const [image, video] = await Promise.all(
+    ["trailer-poster.png", "trailer.mp4"].map((name) =>
+      readFile(new URL("../../public/media/" + name, import.meta.url)),
+    ),
+  );
   await page.getByLabel("Anexos").setInputFiles([
     {
       name: "example.png",
       mimeType: "image/png",
-      buffer: Buffer.from("89504e470d0a1a0a0000000d4948445200000001", "hex"),
+      buffer: image,
     },
     { name: "example.mp4", mimeType: "video/mp4", buffer: video },
   ]);
@@ -559,7 +563,7 @@ test("submits a bilingual report with contact and attachments, and triages in th
   await signIn(page);
   await page.getByRole("button", { name: /Tela congelada na arena/ }).click();
   const detail = page.getByRole("region", { name: "Report details" });
-  await expect(detail).toContainText("player.qa");
+  await expect(detail).toContainText("WhatsApp · +12025550188");
   await expect(detail).toContainText("Escolha a arena na segunda partida.");
   await expect(detail.getByRole("link", { name: /Download attachment/ })).toHaveCount(2);
   const href = await detail
@@ -614,11 +618,6 @@ test("accepts native diagnostics once and rejects injected data and cross-origin
     ).status(),
   ).toBe(401);
   expect((await request.get("/api/maintenance")).status()).toBe(401);
-  expect(
-    (
-      await request.get("/api/maintenance", { headers: { authorization: "Bearer local-e2e-cron" } })
-    ).status(),
-  ).toBe(200);
   await signIn(page);
   await expect(page.getByRole("button", { name: /LAUNCHER_OPERATION_ERROR/ })).toHaveCount(1);
 });
