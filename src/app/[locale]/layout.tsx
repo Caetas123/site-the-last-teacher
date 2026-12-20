@@ -33,11 +33,8 @@ export default async function LocaleLayout({
   return (
     <html lang={lang(locale)}>
       <body>
-        <a className="skip" href="#content">
-          {tr(locale, "Ir ao conteúdo", "Skip to content")}
-        </a>
         <SiteHeader locale={locale} />
-        <main id="content">{children}</main>
+        <main>{children}</main>
         <SiteFooter locale={locale} />
       </body>
     </html>
