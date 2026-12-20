@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { chooseLocale } from "../src/lib/i18n";
-import { diagnosticSchema, limits, reportSchema, sitePatchSchema } from "../src/lib/contracts";
+import {
+  diagnosticSchema,
+  limits,
+  reportSchema,
+  sitePatchSchema,
+  type MediaType,
+} from "../src/lib/contracts";
 import { decrypt, encrypt, fingerprint } from "../src/server/crypto";
-import { matchesMedia } from "../src/server/media-signature";
+import { matchesMedia, mediaSampleSize } from "../src/server/media-signature";
 import { toPatches, type Release } from "../src/features/changelog/release-notes";
 
 const report = {
@@ -21,12 +28,13 @@ test("selects Brazilian Portuguese by region and respects language preference", 
   assert.equal(chooseLocale(null), "en");
   assert.equal(chooseLocale("BR", "en"), "en");
 });
-test("requires consent and accepts all three optional contact channels", () => {
+test("requires consent and accepts all four optional contact channels", () => {
   assert.equal(reportSchema.safeParse(report).success, true);
   for (const contact of [
     { via: "email", value: "player@example.com" },
     { via: "discord", value: "player.test" },
     { via: "telegram", value: "@player" },
+    { via: "whatsapp", value: "+1 (202) 555-0188" },
   ])
     assert.equal(reportSchema.safeParse({ ...report, contact }).success, true);
   assert.equal(reportSchema.safeParse({ ...report, consent: false }).success, false);
@@ -35,6 +43,23 @@ test("requires consent and accepts all three optional contact channels", () => {
     false,
   );
   assert.equal(reportSchema.safeParse({ ...report, website: "spam" }).success, false);
+  assert.deepEqual(
+    reportSchema.parse({ ...report, contact: { via: "whatsapp", value: "+1 (202) 555-0188" } })
+      .contact,
+    { via: "whatsapp", value: "+12025550188" },
+  );
+  for (const value of [
+    "202 555 0188",
+    "+0123456789",
+    "+1 123",
+    "+1234567890123456",
+    "+12025550188abc",
+  ]) {
+    assert.equal(
+      reportSchema.safeParse({ ...report, contact: { via: "whatsapp", value } }).success,
+      false,
+    );
+  }
 });
 test("enforces upload limits by type, size and total", () => {
   const png = { type: "image/png", size: limits.image },
@@ -54,11 +79,27 @@ test("enforces upload limits by type, size and total", () => {
   ])
     assert.equal(reportSchema.safeParse({ ...report, files }).success, false);
 });
-test("validates file signatures instead of trusting the file extension", () => {
-  assert.equal(matchesMedia(Buffer.from([0xff, 0xd8, 0xff, 0xe0]), "image/jpeg"), true);
-  assert.equal(matchesMedia(Buffer.from("0000ftypisom0000"), "video/mp4"), true);
-  assert.equal(matchesMedia(Buffer.from("0000ftypisom0000"), "image/png"), false);
-  assert.equal(matchesMedia(Buffer.from("<svg><script/>"), "image/png"), false);
+test("matches real binary samples for all five supported formats and rejects mismatches", async () => {
+  const samples: [MediaType, string][] = [
+    ["image/png", "../public/media/trailer-poster.png"],
+    ["image/jpeg", "./fixtures/solid.jpg"],
+    ["image/webp", "../public/media/hero-fighters.webp"],
+    ["video/mp4", "../public/media/trailer.mp4"],
+    ["video/webm", "./fixtures/solid.webm"],
+  ];
+  for (const [type, path] of samples) {
+    const file = await readFile(new URL(path, import.meta.url));
+    const sample = file.subarray(0, mediaSampleSize);
+    for (const [claimed] of samples)
+      assert.equal(
+        await matchesMedia(sample, claimed, file.length),
+        claimed === type,
+        type + " / " + claimed,
+      );
+    assert.equal(await matchesMedia(file.subarray(0, 4), type, 4), false);
+    const text = Buffer.from("A plain text file, selected by mistake.");
+    assert.equal(await matchesMedia(text, type, text.length), false);
+  }
 });
 test("native diagnostics accept machine-safe fields and reject raw crash data", () => {
   const diagnostic = {

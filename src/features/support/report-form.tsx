@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
-import { limits, Mime, reportSchema } from "@/lib/contracts";
+import { contactNames, limits, Mime, reportSchema } from "@/lib/contracts";
 import { tr, type Locale } from "@/lib/i18n";
 import { ClientError, jsonRequest } from "./client";
 
@@ -20,7 +20,7 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<string>();
-  const [warning, setWarning] = useState(false);
+  const [warning, setWarning] = useState("");
   const t = (pt: string, en: string) => tr(locale, pt, en);
   const attachmentsId = useId();
   const fileCount = fileList.length;
@@ -56,10 +56,16 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
               "Confira o formato, a quantidade e o tamanho dos anexos.",
               "Check the file types, count and sizes.",
             )
-          : t(
-              "Confira o título, a descrição, a versão e o contato informado.",
-              "Check the title, description, version and contact details.",
-            ),
+          : contact === "whatsapp" &&
+              result.error.issues.some((issue) => issue.path[0] === "contact")
+            ? t(
+                "Informe o número do WhatsApp com o código do país, começando com +.",
+                "Enter your WhatsApp number with the country code, starting with +.",
+              )
+            : t(
+                "Confira o título, a descrição, a versão e o contato informado.",
+                "Check the title, description, version and contact details.",
+              ),
       );
       return;
     }
@@ -67,6 +73,7 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
     try {
       const saved = await jsonRequest<Receipt>("/api/support/reports", "POST", result.data);
       let incomplete = Boolean(saved.warning);
+      let rejected = 0;
       if (saved.proof && saved.uploads.length) {
         setUploading(true);
         try {
@@ -82,18 +89,34 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
               if (!response.ok) throw new Error("upload");
             }),
           );
-          const completion = await jsonRequest<{ pending: number }>(
+          const completion = await jsonRequest<{ pending: number; rejected: number }>(
             `/api/support/reports/${saved.id}/complete`,
             "POST",
             { proof: saved.proof },
           );
+          rejected = completion.rejected;
           incomplete =
             completion.pending > 0 || uploads.some((upload) => upload.status === "rejected");
         } catch {
           incomplete = true;
         }
       }
-      setWarning(incomplete);
+      const warnings = [];
+      if (rejected)
+        warnings.push(
+          t(
+            "Um ou mais arquivos foram rejeitados porque o conteúdo ou o tamanho não corresponde ao que foi informado.",
+            "One or more files were rejected because their content or size did not match what was declared.",
+          ),
+        );
+      if (incomplete)
+        warnings.push(
+          t(
+            "Um ou mais anexos ficaram pendentes. Você pode enviar outro relato com o protocolo e os anexos.",
+            "One or more attachments are pending. You can send a new report with the reference and the missing files.",
+          ),
+        );
+      setWarning(warnings.join(" "));
       setReceipt(saved.id);
     } catch (cause) {
       setError(
@@ -123,14 +146,7 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
           )}
         </p>
         <code className="receipt">{receipt}</code>
-        {warning && (
-          <p className="notice error">
-            {t(
-              "Seu texto chegou à equipe. Um ou mais anexos ficaram pendentes. Você pode enviar outro relato com o protocolo e os anexos.",
-              "The team received your text. One or more files could not be attached. You can send another report with this reference and the missing files.",
-            )}
-          </p>
-        )}
+        {warning && <p className="notice error">{warning}</p>}
       </div>
     );
   return (
@@ -277,21 +293,36 @@ export function ReportForm({ locale, available }: { locale: Locale; available: b
             onChange={(event) => setContact(event.target.value)}
           >
             <option value="">{t("Sem contato", "No contact")}</option>
-            <option value="email">E-mail</option>
-            <option value="discord">Discord</option>
-            <option value="telegram">Telegram</option>
+            {Object.entries(contactNames).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
           </select>
         </label>
         {contact && (
           <label>
-            {contact === "email" ? "E-mail" : t("Nome de usuário", "Username")}
+            {contact === "email"
+              ? "E-mail"
+              : contact === "whatsapp"
+                ? t("Número do WhatsApp", "WhatsApp number")
+                : t("Nome de usuário", "Username")}
             <input
               key={contact}
               name="contactValue"
               required
-              type={contact === "email" ? "email" : "text"}
+              type={contact === "email" ? "email" : contact === "whatsapp" ? "tel" : "text"}
+              autoComplete={
+                contact === "email" ? "email" : contact === "whatsapp" ? "tel" : undefined
+              }
               maxLength={120}
-              placeholder={contact === "email" ? "player@example.com" : "@player"}
+              placeholder={
+                contact === "email"
+                  ? "player@example.com"
+                  : contact === "whatsapp"
+                    ? "+55 11 91234-5678"
+                    : "@player"
+              }
             />
           </label>
         )}

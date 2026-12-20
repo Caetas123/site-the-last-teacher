@@ -35,6 +35,7 @@ import {
 
 const maxStorage = 700_000_000;
 const maxUnverifiedFile = 25_000_000;
+const uploadCleanupDelay = "3 hours";
 type Report = {
   id: string;
   kind: string;
@@ -112,7 +113,8 @@ async function finishUpload(request: Request, id: string) {
     z.object({ proof: z.string().regex(/^[\w-]{43}$/) }).strict(),
     400,
   );
-  const [row] = await db()<Report[]>`select * from public.support_reports where id = ${id}`;
+  const [row] = await db()<Report[]>`
+    select * from public.support_reports where id=${id} and deleted_at is null`;
   if (
     !row?.proof_hash ||
     !safeEqual(row.proof_hash, fingerprint(proof)) ||
@@ -120,16 +122,20 @@ async function finishUpload(request: Request, id: string) {
   )
     throw new Fault("invalid_receipt", 403);
   const files = await db()<StoredFile[]>`select * from public.support_files where report_id=${id}`;
-  const verified = [];
   for (const file of files) {
-    if (file.ready || (await validateStored(file))) {
-      await db()`update public.support_files set ready=true where id=${file.id}`;
-      verified.push(file.id);
-    }
+    if (file.ready || file.rejected) continue;
+    const state = await validateStored(file);
+    if (state !== "pending")
+      await db()`update public.support_files set ready=${state === "ready"}, rejected=${state === "rejected"}
+        where id=${file.id} and not ready and not rejected`;
   }
-  if (verified.length === files.length)
-    await db()`update public.support_reports set proof_hash=null where id=${id}`;
-  return response({ id, verified, pending: files.length - verified.length });
+  const results = await db()<Pick<StoredFile, "id" | "ready" | "rejected">[]>`
+    select id,ready,rejected from public.support_files where report_id=${id}`;
+  const verified = results.filter((file) => file.ready).map((file) => file.id);
+  const rejected = results.filter((file) => file.rejected).length;
+  const pending = results.length - verified.length - rejected;
+  if (!pending) await db()`update public.support_reports set proof_hash=null where id=${id}`;
+  return response({ id, verified, pending, rejected });
 }
 
 async function diagnostic(request: Request) {
@@ -154,7 +160,7 @@ async function list(request: Request) {
   const filterStatus = status.success ? status.data : null,
     filterComponent = component.success ? component.data : null;
   const rows = await db()<Report[]>`select * from public.support_reports
-    where (${filterStatus}::text is null or status=${filterStatus}) and (${filterComponent}::text is null or component=${filterComponent})
+    where deleted_at is null and (${filterStatus}::text is null or status=${filterStatus}) and (${filterComponent}::text is null or component=${filterComponent})
     order by created_at desc,id desc limit 41 offset ${offset}`;
   return response({
     more: rows.length > 40,
@@ -179,19 +185,20 @@ function toDto({ id, kind, component, locale, status, created_at, updated_at, pa
 }
 
 async function detail(id: string) {
-  const [row] = await db()<Report[]>`select * from public.support_reports where id=${id}`;
+  const [row] = await db()<Report[]>`
+    select * from public.support_reports where id=${id} and deleted_at is null`;
   if (!row) throw new Fault("not_found", 404);
   const files = await db()<
     StoredFile[]
-  >`select id,media_type,size_bytes,ready from public.support_files where report_id=${id} order by created_at`;
+  >`select id,media_type,size_bytes,ready,rejected from public.support_files where report_id=${id} order by created_at`;
   return response({ report: toDto(row), files });
 }
 
 async function changeStatus(request: Request, actor: string, id: string) {
   const { status } = await readJson(request, z.object({ status: statusSchema }).strict(), 500);
   await db().begin(async (sql) => {
-    const [row] =
-      await sql`update public.support_reports set status=${status},updated_at=now() where id=${id} returning id`;
+    const [row] = await sql`update public.support_reports set status=${status},updated_at=now()
+        where id=${id} and deleted_at is null returning id`;
     if (!row) throw new Fault("not_found", 404);
     await sql`insert into public.support_audit(actor,action,target) values(${actor},${"status:" + status},${id})`;
   });
@@ -200,7 +207,8 @@ async function changeStatus(request: Request, actor: string, id: string) {
 async function getAttachment(id: string, actor: string) {
   const [file] = await db()<
     StoredFile[]
-  >`select * from public.support_files where id=${id} and ready=true`;
+  >`select f.* from public.support_files f join public.support_reports r on r.id=f.report_id
+    where f.id=${id} and f.ready and r.deleted_at is null`;
   if (!file) throw new Fault("not_found", 404);
   const url = await signDownload(file.object_key);
   await db()`insert into public.support_audit(actor,action,target) values(${actor},'attachment_read',${id})`;
@@ -211,11 +219,18 @@ async function getAttachment(id: string, actor: string) {
 }
 async function deleteReport(id: string, actor: string) {
   await db().begin(async (sql) => {
-    const [row] = await sql`select id from public.support_reports where id=${id} for update`;
+    const [row] = await sql<{ wait_for_upload: boolean }[]>`
+      select created_at > now()-${uploadCleanupDelay}::interval as wait_for_upload
+      from public.support_reports where id=${id} and deleted_at is null for update`;
     if (!row) throw new Fault("not_found", 404);
     const files = await sql<StoredFile[]>`select * from public.support_files where report_id=${id}`;
-    await removeFiles(files.map((file) => file.object_key));
-    await sql`delete from public.support_reports where id=${id}`;
+    // Keep reservations until the signed upload links have expired.
+    if (files.length && row.wait_for_upload) {
+      await sql`update public.support_reports set deleted_at=now(),proof_hash=null where id=${id}`;
+    } else {
+      await removeFiles(files.map((file) => file.object_key));
+      await sql`delete from public.support_reports where id=${id}`;
+    }
     await sql`insert into public.support_audit(actor,action,target) values(${actor},'delete',${id})`;
   });
   return response({ id });
@@ -239,12 +254,14 @@ async function maintain(request: Request) {
     StoredFile[]
   >`select f.* from public.support_files f join public.support_reports r on r.id=f.report_id
     where (f.ready=false and f.created_at < now()-interval '1 day') or r.created_at < now()-interval '180 days'
-    or (r.status in ('resolved','closed') and r.updated_at < now()-interval '90 days') limit 250`;
+    or (r.status in ('resolved','closed') and r.updated_at < now()-interval '90 days')
+    or (r.deleted_at is not null and r.created_at < now()-${uploadCleanupDelay}::interval) limit 250`;
   await removeFiles(expired.map((file) => file.object_key));
   if (expired.length)
     await db()`delete from public.support_files where id in ${db()(expired.map((file) => file.id))}`;
   await db()`delete from public.support_reports r where not exists(select 1 from public.support_files f where f.report_id=r.id)
-    and (r.created_at < now()-interval '180 days' or (r.status in ('resolved','closed') and r.updated_at < now()-interval '90 days'))`;
+    and (r.deleted_at is not null or r.created_at < now()-interval '180 days'
+    or (r.status in ('resolved','closed') and r.updated_at < now()-interval '90 days'))`;
   await db()`delete from public.support_audit where happened_at < now()-interval '180 days'`;
   await db()`delete from public.support_rate where window_start < ${Math.floor(Date.now() / 60000) - 2880}`;
   await db()`delete from public.support_sessions where expires_at<now()`;
