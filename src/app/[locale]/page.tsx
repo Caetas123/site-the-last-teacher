@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isLocale, project, tr } from "@/lib/i18n";
+import { TrailerPlayer } from "@/features/home/trailer-player";
 
 const fighters = [
   { name: "Diego", image: "diego", pt: "História e Filosofia", en: "History and Philosophy" },
@@ -81,19 +82,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
       </section>
       <section id="trailer" className="wrap section trailer">
         <h2>{t("Trailer", "Trailer")}</h2>
-        <video
-          controls
-          playsInline
-          preload="none"
-          poster="/media/trailer-poster.png"
-          aria-label={t("Trailer do The Last Teacher", "The Last Teacher trailer")}
-        >
-          <source src="/media/trailer.mp4" type="video/mp4" />
-          {t(
-            "Seu navegador não consegue reproduzir o trailer.",
-            "Your browser cannot play the trailer.",
-          )}
-        </video>
+        <TrailerPlayer locale={locale} />
       </section>
       <section className="wrap section link-cards">
         <div className="panel">

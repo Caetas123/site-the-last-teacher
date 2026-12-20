@@ -53,20 +53,42 @@ test("regional redirects, preference, official download and mobile presentation"
     await expect(page.locator(".fighter-grid").getByText(subject, { exact: true })).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/\/en$/);
-  await expect(page.locator("video source")).toHaveAttribute("src", "/media/trailer.mp4");
-  const duration = await page.locator("video").evaluate(async (video: HTMLVideoElement) => {
-    video.preload = "metadata";
-    video.load();
-    if (video.readyState === 0) {
-      await new Promise<void>((resolve, reject) => {
-        video.addEventListener("loadedmetadata", () => resolve(), { once: true });
-        video.addEventListener("error", () => reject(video.error), { once: true });
-      });
-    }
-    return video.duration;
-  });
-  expect(duration).toBeGreaterThan(10);
 });
+
+for (const { width, source, locale, button } of [
+  {
+    width: 390,
+    source: "/media/optimized/trailer-mobile-v2.mp4",
+    locale: "pt-br",
+    button: "Reproduzir trailer",
+  },
+  { width: 1440, source: "/media/trailer.mp4", locale: "en", button: "Play trailer" },
+]) {
+  test(`only requests the trailer after playback is selected at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const media = new Set<string>();
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.endsWith(".mp4")) media.add(pathname);
+    });
+    await page.goto(`/${locale}`);
+    const play = page.getByRole("button", { name: button });
+    await play.scrollIntoViewIfNeeded();
+    await expect(page.locator("#trailer video")).toHaveCount(0);
+    expect(media.size).toBe(0);
+    await play.click();
+    const player = page.locator("#trailer video");
+    await expect(player).toHaveAttribute("src", source);
+    await expect(player).toHaveJSProperty("muted", false);
+    await expect
+      .poll(() => player.evaluate((video) => (video as HTMLVideoElement).duration))
+      .toBe(13);
+    await expect
+      .poll(() => player.evaluate((video) => (video as HTMLVideoElement).currentTime))
+      .toBeGreaterThan(0);
+    expect([...media]).toEqual([source]);
+  });
+}
 
 test("centers team sign-in between the header and footer on desktop and mobile", async ({
   page,
