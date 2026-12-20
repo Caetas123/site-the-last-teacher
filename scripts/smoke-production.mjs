@@ -79,8 +79,8 @@ try {
   await visitor
     .getByLabel("What happened?")
     .fill("Synthetic validation of the official support form and attachment delivery.");
-  await visitor.getByLabel("Preferred contact").selectOption("discord");
-  await visitor.getByLabel("Username").fill("tlt.qa");
+  await visitor.getByLabel("Preferred contact").selectOption("whatsapp");
+  await visitor.getByLabel("WhatsApp number").fill("+1 (202) 555-0188");
   await visitor.getByLabel("Attachments").setInputFiles([
     { name: "site-screenshot.png", mimeType: "image/png", buffer: image },
     { name: "test-trailer.mp4", mimeType: "video/mp4", buffer: video },
@@ -90,7 +90,7 @@ try {
   reportId = await visitor.locator("code.receipt").innerText({ timeout: 45_000 });
   assert.match(reportId, /^[a-f0-9-]{36}$/);
   assert.equal(
-    await visitor.getByText(/could not be attached/).count(),
+    await visitor.locator(".notice.error").count(),
     0,
     "Supabase must verify both attachments",
   );
@@ -98,7 +98,7 @@ try {
   await login(team, adminEmail, adminPassword);
   await team.getByRole("button", { name: new RegExp(title) }).click();
   const detail = team.getByRole("region", { name: "Report details" });
-  await detail.getByText(/tlt\.qa/).waitFor();
+  await detail.getByText("WhatsApp · +12025550188", { exact: true }).waitFor();
   const expected = new Set([hash(image), hash(video)]);
   const attachments = await detail.getByRole("link", { name: /Download attachment/ }).all();
   assert.equal(attachments.length, 2);

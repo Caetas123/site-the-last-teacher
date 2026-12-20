@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { tr, type Locale } from "@/lib/i18n";
+import { contactNames } from "@/lib/contracts";
 import { ClientError, jsonRequest } from "@/features/support/client";
 import { allows, type TeamAccess } from "./permissions";
 import { Collaborators } from "./collaborators";
@@ -15,8 +16,27 @@ type Report = {
   created_at: string;
   detail: Record<string, unknown>;
 };
-type FileEntry = { id: string; media_type: string; size_bytes: number; ready: boolean };
+type FileEntry = {
+  id: string;
+  media_type: string;
+  size_bytes: number;
+  ready: boolean;
+  rejected: boolean;
+};
 type Entry = { report: Report; files: FileEntry[] };
+function contactDisplay(value: unknown) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("via" in value) ||
+    !("value" in value) ||
+    typeof value.via !== "string" ||
+    typeof value.value !== "string" ||
+    !Object.hasOwn(contactNames, value.via)
+  )
+    return undefined;
+  return contactNames[value.via as keyof typeof contactNames] + " · " + value.value;
+}
 export function Dashboard({ locale, available }: { locale: Locale; available: boolean }) {
   const [access, setAccess] = useState<TeamAccess | null>(null);
   const [loadingAccess, setLoadingAccess] = useState(available);
@@ -341,7 +361,8 @@ export function Dashboard({ locale, available }: { locale: Locale; available: bo
           </p>
           <dl>
             {fields.map(([key, label]) => {
-              const value = entry.report.detail[key];
+              const raw = entry.report.detail[key];
+              const value = key === "contact" ? (contactDisplay(raw) ?? raw) : raw;
               if (!value) return null;
               return (
                 <div key={key}>
@@ -366,6 +387,8 @@ export function Dashboard({ locale, available }: { locale: Locale; available: bo
                       {t("Baixar anexo", "Download attachment")} · {file.media_type} ·{" "}
                       {(file.size_bytes / 1_000_000).toFixed(2)} MB
                     </a>
+                  ) : file.rejected ? (
+                    t("Anexo rejeitado", "Rejected attachment")
                   ) : (
                     t("Anexo pendente", "Pending attachment")
                   )}

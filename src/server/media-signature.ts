@@ -1,22 +1,34 @@
+import { fileTypeFromBuffer } from "file-type";
 import type { MediaType } from "@/lib/contracts";
 
-export function matchesMedia(data: Uint8Array, type: MediaType): boolean {
+export const mediaSampleSize = 8192;
+
+export async function matchesMedia(data: Uint8Array, type: MediaType, fileSize: number) {
   const value = Buffer.from(data);
-  const has = (head: number[], at = 0) => head.every((byte, index) => value[index + at] === byte);
-  switch (type) {
-    case "image/png":
-      return has([137, 80, 78, 71, 13, 10, 26, 10]) && value.toString("ascii", 12, 16) === "IHDR";
-    case "image/jpeg":
-      return has([255, 216, 255]);
-    case "image/webp":
-      return value.toString("ascii", 0, 4) === "RIFF" && value.toString("ascii", 8, 12) === "WEBP";
-    case "video/mp4":
-      return (
-        value.toString("ascii", 4, 8) === "ftyp" &&
-        value.length >= 16 &&
-        value.readUInt32BE(0) >= 16
-      );
-    case "video/webm":
-      return has([26, 69, 223, 163]) && value.subarray(0, 512).includes(Buffer.from("webm"));
+  if (value.length < 12) return false;
+  try {
+    const detected = await fileTypeFromBuffer(value);
+    if (detected?.mime !== type) return false;
+  } catch {
+    return false;
   }
+  if (type === "image/png")
+    return (
+      value.length >= 33 &&
+      value.readUInt32BE(8) === 13 &&
+      value.toString("latin1", 12, 16) === "IHDR" &&
+      value.readUInt32BE(16) > 0 &&
+      value.readUInt32BE(20) > 0
+    );
+  if (type === "image/webp")
+    return (
+      value.length >= 20 &&
+      value.readUInt32LE(4) + 8 === fileSize &&
+      ["VP8 ", "VP8L", "VP8X"].includes(value.toString("latin1", 12, 16))
+    );
+  if (type === "video/mp4") {
+    const boxSize = value.readUInt32BE(0);
+    return boxSize >= 16 && boxSize % 4 === 0 && boxSize + 8 <= fileSize;
+  }
+  return true;
 }

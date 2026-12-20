@@ -18,7 +18,20 @@ export const Mime = {
 } as const;
 export type MediaType = keyof typeof Mime;
 export const limits = { image: 6_000_000, video: 25_000_000, total: 25_000_000, files: 3 };
+export const contactNames = {
+  email: "E-mail",
+  discord: "Discord",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
+} as const;
 const contactValue = z.string().trim().min(2).max(120);
+const whatsappNumber = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^\+[1-9][0-9 ().-]+$/)
+  .transform((value) => value.replace(/[^+0-9]/g, ""))
+  .refine((value) => /^\+[1-9]\d{7,14}$/.test(value));
 const contact = z.discriminatedUnion("via", [
   z.object({ via: z.literal("email"), value: z.email().max(120) }).strict(),
   z
@@ -30,6 +43,7 @@ const contact = z.discriminatedUnion("via", [
   z
     .object({ via: z.literal("telegram"), value: contactValue.regex(/^@?[a-zA-Z0-9_]{5,32}$/) })
     .strict(),
+  z.object({ via: z.literal("whatsapp"), value: whatsappNumber }).strict(),
 ]);
 const attachment = z
   .object({

@@ -2,7 +2,7 @@ import { mkdir, open, rm, stat, writeFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { Fault, qa, supabase } from "./infrastructure";
 import { fingerprint, safeEqual } from "./crypto";
-import { matchesMedia } from "./media-signature";
+import { matchesMedia, mediaSampleSize } from "./media-signature";
 import type { MediaType } from "@/lib/contracts";
 export const bucket = "support-media";
 export type StoredFile = {
@@ -11,7 +11,9 @@ export type StoredFile = {
   media_type: MediaType;
   size_bytes: number;
   ready: boolean;
+  rejected: boolean;
 };
+type Validation = "ready" | "pending" | "rejected";
 
 function fixturePath(key: string) {
   if (
@@ -76,53 +78,57 @@ export async function signDownload(objectKey: string) {
   if (error || !data) throw new Fault("attachment_unavailable", 404);
   return data.signedUrl;
 }
-export async function validateStored(file: StoredFile) {
+export async function validateStored(file: StoredFile): Promise<Validation> {
   if (qa()) {
     const path = fixturePath(file.object_key);
     try {
-      if ((await stat(path)).size !== file.size_bytes) return false;
+      if ((await stat(path)).size !== file.size_bytes) return "rejected";
       const handle = await open(path, "r");
       try {
-        const sample = Buffer.alloc(512);
+        const sample = Buffer.alloc(mediaSampleSize);
         const { bytesRead } = await handle.read(sample);
-        return matchesMedia(sample.subarray(0, bytesRead), file.media_type);
+        return (await matchesMedia(sample.subarray(0, bytesRead), file.media_type, file.size_bytes))
+          ? "ready"
+          : "rejected";
       } finally {
         await handle.close();
       }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return "pending";
       throw error;
     }
   }
   const storage = supabase().storage.from(bucket);
   const { data: info, error } = await storage.info(file.object_key);
-  if (error || !info) return false;
+  if (error || !info) return "pending";
   if (Number(info.size) !== file.size_bytes || info.contentType?.split(";")[0] !== file.media_type)
-    return false;
+    return "rejected";
   const { data, error: signing } = await storage.createSignedUrl(file.object_key, 45);
   if (signing || !data) throw new Fault("upload_unavailable", 503);
   const result = await fetch(data.signedUrl, {
-    headers: { Range: "bytes=0-511" },
+    headers: { Range: `bytes=0-${Math.min(file.size_bytes, mediaSampleSize) - 1}` },
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });
-  if (!result.ok || !result.body) return false;
+  if (!result.ok || !result.body) return "pending";
   const reader = result.body.getReader();
   const samples: Uint8Array[] = [];
   let bytes = 0;
   try {
-    while (bytes < 512) {
+    while (bytes < mediaSampleSize) {
       const chunk = await reader.read();
       if (chunk.done) break;
-      const sample = chunk.value.subarray(0, 512 - bytes);
+      const sample = chunk.value.subarray(0, mediaSampleSize - bytes);
       samples.push(sample);
       bytes += sample.length;
     }
   } finally {
     await reader.cancel();
   }
-  return matchesMedia(Buffer.concat(samples), file.media_type);
+  return (await matchesMedia(Buffer.concat(samples), file.media_type, file.size_bytes))
+    ? "ready"
+    : "rejected";
 }
 export async function removeFiles(paths: string[]) {
   if (!paths.length) return;
